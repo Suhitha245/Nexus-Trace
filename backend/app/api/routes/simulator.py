@@ -1,0 +1,34 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.database.session import get_db
+from app.simulator.scenarios import SCENARIO_CATALOG, reset_demo_environment, trigger_demo_scenario
+
+router = APIRouter(prefix="/simulator", tags=["Demo Simulator"])
+
+
+def _require_demo_mode():
+    if not get_settings().demo_mode:
+        raise HTTPException(status_code=403, detail="Demo simulator is disabled outside DEMO_MODE.")
+
+
+@router.get("/scenarios")
+def list_scenarios():
+    _require_demo_mode()
+    return {"scenarios": list(SCENARIO_CATALOG.values())}
+
+
+@router.post("/scenarios/{scenario_key}/trigger")
+def trigger_scenario(scenario_key: str, db: Session = Depends(get_db)):
+    _require_demo_mode()
+    try:
+        return trigger_demo_scenario(db, scenario_key, actor="investigator")
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/reset")
+def reset_demo(db: Session = Depends(get_db)):
+    _require_demo_mode()
+    return reset_demo_environment(db, actor="investigator")
