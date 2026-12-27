@@ -1,416 +1,467 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Play, RotateCcw, FastForward, History, ShieldAlert, Info, Sparkles } from 'lucide-react';
-import StatusBadge from '../components/common/StatusBadge';
-import AgentStatusCard from '../components/investigation/AgentStatusCard';
-import HypothesisCard from '../components/investigation/HypothesisCard';
-import VerdictPanel from '../components/investigation/VerdictPanel';
-import { ConfirmDialog } from '../components/common/Feedback';
+
+import React, { useState } from "react";
 import {
-  fetchChallenges,
-  fetchHypotheses,
-  fetchIncidentInvestigations,
-  fetchInvestigationAgents,
-  fetchVerdict,
-  resumeInvestigation,
-  startInvestigation,
-  fetchSimulatorScenarios,
-  triggerScenario,
-  resetDemoData,
-} from '../services/investigationService';
-import { fetchIncidents as getIncidents } from '../services/incidentService';
-import { AGENT_DEFINITIONS, PREVIEW_INCIDENTS } from '../data/demoPreviewData';
-import { useApp } from '../context/AppContext';
+  BrainCircuit,
+  Search,
+  Sparkles,
+  ShieldCheck,
+  AlertTriangle,
+  Activity,
+  Clock,
+  FileText,
+  Network,
+  ChevronDown,
+  ChevronUp,
+  Send,
+  Bot,
+  CheckCircle2,
+  CircleDot,
+  Lightbulb,
+  MessageSquare,
+} from "lucide-react";
 
-export default function InvestigationRoom() {
-  const { incidentId: routeIncidentId } = useParams();
-  const { backendConnected, selectedIncidentId, setSelectedIncidentId, addToast, refreshSystemStatus } = useApp();
+const agents = [
+  {
+    name: "Sentinel Agent",
+    role: "Incident Detection",
+    status: "Completed",
+    description: "Identifies unusual infrastructure behaviour.",
+  },
+  {
+    name: "Evidence Collector",
+    role: "Evidence Collection",
+    status: "Completed",
+    description: "Organizes sample evidence records.",
+  },
+  {
+    name: "Integrity Agent",
+    role: "Integrity Analysis",
+    status: "Pending",
+    description: "Performs evidence integrity checks when connected.",
+  },
+  {
+    name: "Timeline Agent",
+    role: "Event Correlation",
+    status: "Completed",
+    description: "Organizes sample events chronologically.",
+  },
+  {
+    name: "Relationship Agent",
+    role: "Relationship Analysis",
+    status: "Completed",
+    description: "Maps illustrative evidence relationships.",
+  },
+  {
+    name: "Hypothesis Agent",
+    role: "Hypothesis Generation",
+    status: "In Progress",
+    description: "Presents possible explanations for investigation.",
+  },
+  {
+    name: "Challenger Agent",
+    role: "Hypothesis Review",
+    status: "Pending",
+    description: "Reviews assumptions and alternative explanations.",
+  },
+  {
+    name: "Forensic Verdict",
+    role: "Final Assessment",
+    status: "Pending",
+    description: "Requires verified findings before a conclusion.",
+  },
+];
 
-  const [incidents, setIncidents] = useState(PREVIEW_INCIDENTS);
-  const [incidentId, setIncidentId] = useState(routeIncidentId || selectedIncidentId || 'INC-001');
-  const [agents, setAgents] = useState(AGENT_DEFINITIONS);
-  const [hypotheses, setHypotheses] = useState([]);
-  const [challenges, setChallenges] = useState([]);
-  const [verdict, setVerdict] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [activeExecutionId, setActiveExecutionId] = useState(null);
-  const [running, setRunning] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const [scenarios, setScenarios] = useState([]);
-  const [confirmReset, setConfirmReset] = useState(false);
+const findings = [
+  {
+    id: "FND-001",
+    title: "Database connection pool saturation",
+    category: "Infrastructure",
+    confidence: "Needs validation",
+    description:
+      "The incident scenario indicates possible exhaustion of available database connections.",
+  },
+  {
+    id: "FND-002",
+    title: "Application request delays",
+    category: "Application",
+    confidence: "Needs validation",
+    description:
+      "Order Service and API Gateway response delays should be examined against application traces.",
+  },
+  {
+    id: "FND-003",
+    title: "Cross-service dependency",
+    category: "Relationship",
+    confidence: "Needs validation",
+    description:
+      "Database and application service dependencies may help explain the reported incident.",
+  },
+];
 
-  useEffect(() => {
-    if (routeIncidentId) setIncidentId(routeIncidentId);
-  }, [routeIncidentId]);
+function InvestigationRoom() {
+  const [expandedAgent, setExpandedAgent] = useState(null);
+  const [activeTab, setActiveTab] = useState("Findings");
+  const [question, setQuestion] = useState("");
+  const [messages, setMessages] = useState([
+    {
+      role: "assistant",
+      text: "Welcome to the investigation workspace. Review the sample findings and agent activity for incident INC-001. No live AI analysis is connected in this demonstration.",
+    },
+  ]);
 
-  const loadIncidentData = useCallback(async () => {
-    if (!backendConnected) {
-      setAgents(AGENT_DEFINITIONS);
-      setHypotheses([]);
-      setChallenges([]);
-      setVerdict(null);
-      setHistory([]);
-      return;
-    }
+  const submitQuestion = (event) => {
+    event.preventDefault();
 
-    try {
-      const [incData, invHist, hypData, chalData, verData, scenData] = await Promise.allSettled([
-        getIncidents(),
-        fetchIncidentInvestigations(incidentId),
-        fetchHypotheses(incidentId),
-        fetchChallenges(incidentId),
-        fetchVerdict(incidentId),
-        fetchSimulatorScenarios(),
-      ]);
+    const trimmed = question.trim();
 
-      if (incData.status === 'fulfilled') {
-        const list = Array.isArray(incData.value) ? incData.value : incData.value.items || [];
-        if (list.length) setIncidents(list);
-      }
-      if (invHist.status === 'fulfilled') {
-        const runs = Array.isArray(invHist.value) ? invHist.value : invHist.value.items || [];
-        setHistory(runs);
-        if (runs.length) {
-          const latest = runs[0];
-          setActiveExecutionId(latest.execution_id);
-          const agRes = await fetchInvestigationAgents(latest.execution_id).catch(() => null);
-          if (agRes?.agents?.length) setAgents(agRes.agents);
-          else if (Array.isArray(agRes) && agRes.length) setAgents(agRes);
-        }
-      }
-      if (hypData.status === 'fulfilled') {
-        setHypotheses(Array.isArray(hypData.value) ? hypData.value : hypData.value.items || []);
-      }
-      if (chalData.status === 'fulfilled') {
-        setChallenges(Array.isArray(chalData.value) ? chalData.value : chalData.value.items || []);
-      }
-      if (verData.status === 'fulfilled') {
-        setVerdict(verData.value?.outcome ? verData.value : null);
-      }
-      if (scenData.status === 'fulfilled') {
-        setScenarios(scenData.value?.scenarios || scenData.value || []);
-      }
-    } catch (err) {
-      addToast(err.message || 'Failed to load investigation state.', 'error');
-    }
-  }, [backendConnected, incidentId, addToast]);
+    if (!trimmed) return;
 
-  useEffect(() => {
-    setSelectedIncidentId(incidentId);
-    loadIncidentData();
-  }, [incidentId, setSelectedIncidentId, loadIncidentData]);
+    setMessages((previous) => [
+      ...previous,
+      {
+        role: "user",
+        text: trimmed,
+      },
+      {
+        role: "assistant",
+        text:
+          "This demonstration workspace does not have a live AI analysis service connected. Review the sample findings, evidence records, and timeline before drawing a conclusion.",
+      },
+    ]);
 
-  const currentIncident =
-    incidents.find((i) => i.incident_id === incidentId) || PREVIEW_INCIDENTS[0];
-
-  const completedCount = agents.filter(
-    (a) => a.execution_status === 'COMPLETED' || a.execution_status === 'Completed'
-  ).length;
-  const progressPct = Math.round((completedCount / 8) * 100);
-
-  const handleStart = async () => {
-    if (!backendConnected) {
-      addToast('Connect the FastAPI backend (Phase 3+) to execute the 8-agent investigation.', 'warning');
-      return;
-    }
-    setRunning(true);
-    try {
-      const res = await startInvestigation(incidentId);
-      setActiveExecutionId(res.execution_id);
-      addToast(`Investigation ${res.execution_id} completed (${res.status || 'DONE'}).`, 'success');
-      await loadIncidentData();
-      await refreshSystemStatus();
-    } catch (err) {
-      addToast(err.message || 'Investigation failed.', 'error');
-    } finally {
-      setRunning(false);
-    }
+    setQuestion("");
   };
 
-  const handleResume = async () => {
-    if (!backendConnected || !activeExecutionId) {
-      addToast('No paused or failed execution available to resume.', 'warning');
-      return;
-    }
-    setRunning(true);
-    try {
-      await resumeInvestigation(activeExecutionId);
-      addToast(`Resumed execution ${activeExecutionId}.`, 'success');
-      await loadIncidentData();
-    } catch (err) {
-      addToast(err.message || 'Resume failed.', 'error');
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  const handleTriggerScenario = async (key) => {
-    if (!backendConnected) {
-      addToast('Backend required to trigger demo scenarios.', 'warning');
-      return;
-    }
-    try {
-      const res = await triggerScenario(key);
-      addToast(`Triggered demo scenario: ${res.incident_id}`, 'success');
-      await refreshSystemStatus();
-      setIncidentId(res.incident_id);
-    } catch (err) {
-      addToast(err.message || 'Scenario trigger failed.', 'error');
-    }
-  };
-
-  const handleResetDemo = async () => {
-    setConfirmReset(false);
-    try {
-      await resetDemoData();
-      addToast('Demo environment reset to baseline INC-001.', 'success');
-      await refreshSystemStatus();
-      setIncidentId('INC-001');
-      await loadIncidentData();
-    } catch (err) {
-      addToast(err.message || 'Demo reset failed.', 'error');
-    }
-  };
-
-  const latestChallenge = challenges[0] || null;
+  const tabs = ["Findings", "Hypotheses", "Agent Activity"];
 
   return (
-    <div>
-      <div className="page-header">
+    <div className="investigation-page">
+      <div className="investigation-header">
         <div>
-          <h2 className="page-heading">Investigation Room</h2>
-          <p className="page-description">
-            Analyze evidence, evaluate competing explanations and generate explainable forensic findings.
+          <div className="investigation-eyebrow">
+            <BrainCircuit size={15} />
+            INTELLIGENT FORENSIC WORKSPACE
+          </div>
+
+          <h1>Investigation Room</h1>
+
+          <p>
+            Review incident findings, investigate possible causes,
+            and monitor forensic agent activity.
           </p>
         </div>
-        <div className="header-actions">
-          <select
-            className="select"
-            value={incidentId}
-            onChange={(e) => setIncidentId(e.target.value)}
-            aria-label="Select incident"
-          >
-            {incidents.map((inc) => (
-              <option key={inc.incident_id} value={inc.incident_id}>
-                {inc.incident_id} — {inc.title}
-              </option>
-            ))}
-          </select>
-          <button className="btn btn-secondary btn-sm" onClick={() => setShowHistory((v) => !v)}>
-            <History size={14} /> History ({history.length})
-          </button>
-          <button className="btn btn-secondary btn-sm" onClick={handleResume} disabled={running || !activeExecutionId}>
-            <FastForward size={14} /> Resume
-          </button>
-          <button className="btn btn-primary btn-sm" onClick={handleStart} disabled={running}>
-            {running ? <RotateCcw size={14} /> : <Play size={14} />}
-            {running ? 'Running Pipeline...' : verdict ? 'Run Again' : 'Start Investigation'}
-          </button>
+
+        <div className="investigation-demo-label">
+          <span></span>
+          DEMO WORKSPACE
         </div>
       </div>
 
-      {!backendConnected && (
-        <div className="notice-banner warning">
-          <Info size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-          <span>
-            <strong>Awaiting Backend:</strong> No AI hypotheses, challenger critiques, or verdicts are hardcoded in the frontend. Start the FastAPI backend to execute the real 8-agent pipeline.
-          </span>
+      <div className="investigation-incident">
+        <div className="investigation-incident-icon">
+          <AlertTriangle size={23} />
         </div>
-      )}
 
-      {/* Incident Overview */}
-      <div className="card" style={{ marginBottom: 18 }}>
-        <div className="card-body" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-          <div style={{ maxWidth: 740 }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-              <span className="mono" style={{ fontWeight: 700, color: 'var(--danger)' }}>
-                {currentIncident.incident_id}
-              </span>
-              <StatusBadge status={currentIncident.severity} />
-              <StatusBadge status={currentIncident.status} dot />
-              {currentIncident.is_demo && <StatusBadge status="DEMO" />}
-            </div>
-            <h3 style={{ margin: '0 0 4px', fontSize: 16.5 }}>{currentIncident.title}</h3>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-              {currentIncident.description}
-            </p>
+        <div className="investigation-incident-info">
+          <span>ACTIVE INVESTIGATION</span>
+          <h2>INC-001 — Database Connection Pool Saturation</h2>
+          <p>
+            Infrastructure incident · 21 December 2026 ·
+            Status: Under Investigation
+          </p>
+        </div>
+
+        <div className="investigation-priority">
+          HIGH PRIORITY
+        </div>
+      </div>
+
+      <div className="investigation-stats">
+        <div className="investigation-stat">
+          <div className="investigation-stat-icon blue">
+            <BrainCircuit size={20} />
           </div>
-          <div style={{ minWidth: 220 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6 }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Pipeline progress</span>
-              <strong>{completedCount} / 8 agents</strong>
-            </div>
-            <div className="progress-bar-track">
-              <div className="progress-bar-fill" style={{ width: `${progressPct}%` }} />
-            </div>
+          <div>
+            <strong>08</strong>
+            <span>Configured Agents</span>
+          </div>
+        </div>
+
+        <div className="investigation-stat">
+          <div className="investigation-stat-icon green">
+            <CheckCircle2 size={20} />
+          </div>
+          <div>
+            <strong>04</strong>
+            <span>Sample Activities Completed</span>
+          </div>
+        </div>
+
+        <div className="investigation-stat">
+          <div className="investigation-stat-icon purple">
+            <Lightbulb size={20} />
+          </div>
+          <div>
+            <strong>03</strong>
+            <span>Sample Findings</span>
+          </div>
+        </div>
+
+        <div className="investigation-stat">
+          <div className="investigation-stat-icon orange">
+            <Clock size={20} />
+          </div>
+          <div>
+            <strong>Pending</strong>
+            <span>Final Assessment</span>
           </div>
         </div>
       </div>
 
-      {/* Demo Scenario Trigger Bar when backend is connected */}
-      {backendConnected && scenarios.length > 0 && (
-        <div className="card" style={{ marginBottom: 18 }}>
-          <div className="card-body" style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={14} color="var(--primary)" /> Demo Scenarios:
-            </span>
-            {scenarios.map((s) => (
+      <div className="investigation-main-grid">
+        <section className="investigation-panel">
+          <div className="investigation-panel-heading">
+            <div>
+              <h3>Investigation Analysis</h3>
+              <p>Review the available investigation information.</p>
+            </div>
+            <Sparkles size={20} />
+          </div>
+
+          <div className="investigation-tabs">
+            {tabs.map((tab) => (
               <button
-                key={s.scenario_key}
-                className="btn btn-secondary btn-sm"
-                onClick={() => handleTriggerScenario(s.scenario_key)}
+                type="button"
+                key={tab}
+                className={activeTab === tab ? "active" : ""}
+                onClick={() => setActiveTab(tab)}
               >
-                {s.title}
+                {tab}
               </button>
             ))}
-            <button
-              className="btn btn-ghost btn-sm"
-              style={{ marginLeft: 'auto', color: 'var(--danger)' }}
-              onClick={() => setConfirmReset(true)}
-            >
-              Reset Demo
-            </button>
           </div>
-        </div>
-      )}
 
-      {/* Execution History Panel */}
-      {showHistory && (
-        <div className="card" style={{ marginBottom: 18 }}>
-          <div className="card-header">
-            <h3 className="card-title">Execution History</h3>
-          </div>
-          <div className="card-body">
-            {history.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                No past investigation runs recorded for {incidentId}.
-              </div>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Execution ID</th>
-                      <th>Status</th>
-                      <th>Started</th>
-                      <th>Completed Agents</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map((run) => (
-                      <tr key={run.execution_id}>
-                        <td className="mono">{run.execution_id}</td>
-                        <td><StatusBadge status={run.status} dot /></td>
-                        <td className="mono" style={{ fontSize: 12 }}>{run.started_at}</td>
-                        <td>{run.completed_agents ?? '—'} / 8</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+          {activeTab === "Findings" && (
+            <div className="investigation-findings">
+              {findings.map((finding) => (
+                <div className="investigation-finding" key={finding.id}>
+                  <div className="finding-top">
+                    <span>{finding.id}</span>
+                    <span className="finding-category">
+                      {finding.category}
+                    </span>
+                  </div>
 
-      {/* Agent Execution Panel */}
-      <div style={{ marginBottom: 10 }}>
-        <div className="section-label">Agent Execution Panel (8 Specialized Agents)</div>
-      </div>
-      <div className="metrics-grid" style={{ marginBottom: 22 }}>
-        {agents.map((agent, idx) => (
-          <AgentStatusCard key={agent.agent_name} agent={agent} index={idx} />
-        ))}
-      </div>
+                  <h4>{finding.title}</h4>
+                  <p>{finding.description}</p>
 
-      {/* Hypothesis Comparison */}
-      <div className="card" style={{ marginBottom: 18 }}>
-        <div className="card-header">
-          <div>
-            <h2 className="card-title">Competing Root-Cause Hypotheses</h2>
-            <p className="card-subtitle">Up to four evidence-grounded explanations validated by Pydantic</p>
-          </div>
-        </div>
-        <div className="card-body">
-          {hypotheses.length === 0 ? (
-            <div className="empty-state" style={{ padding: '24px 16px' }}>
-              <div>No hypotheses generated yet. Click <strong>Start Investigation</strong> once backend is connected.</div>
-            </div>
-          ) : (
-            <div className="two-col-even" style={{ marginBottom: 0 }}>
-              {hypotheses.map((h) => (
-                <HypothesisCard
-                  key={h.hypothesis_id}
-                  hypothesis={h}
-                  isLeading={verdict?.leading_hypothesis_id === h.hypothesis_id}
-                />
+                  <div className="finding-confidence">
+                    <AlertTriangle size={14} />
+                    {finding.confidence}
+                  </div>
+                </div>
               ))}
             </div>
           )}
-        </div>
-      </div>
 
-      {/* Challenger Analysis */}
-      <div className="card" style={{ marginBottom: 18 }}>
-        <div className="card-header">
-          <div>
-            <h2 className="card-title">
-              <ShieldAlert size={17} color="var(--warning)" />
-              Independent Challenger Analysis
-            </h2>
-            <p className="card-subtitle">
-              Evaluates contradictory evidence, timeline consistency, and unruled-out alternatives
-            </p>
-          </div>
-          {latestChallenge && <StatusBadge status={latestChallenge.challenger_result} dot />}
-        </div>
-        <div className="card-body">
-          {!latestChallenge ? (
-            <div className="empty-state" style={{ padding: '24px 16px' }}>
-              <div>Challenger findings will appear here after Agent 7 completes execution.</div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ fontSize: 13 }}>
-                <strong>Target Hypothesis:</strong>{' '}
-                <span className="mono">{latestChallenge.hypothesis_id}</span>
-              </div>
-              <p style={{ margin: 0, fontSize: 13.5 }}>{latestChallenge.findings}</p>
-              <div className="two-col-even" style={{ marginBottom: 0 }}>
-                <div>
-                  <div className="section-label">Challenge Questions</div>
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5 }}>
-                    {(latestChallenge.challenge_questions || []).map((q, i) => (
-                      <li key={i}>{q}</li>
-                    ))}
-                  </ul>
+          {activeTab === "Hypotheses" && (
+            <div className="investigation-hypotheses">
+              <div className="hypothesis-card">
+                <div className="hypothesis-icon">
+                  <Lightbulb size={20} />
                 </div>
                 <div>
-                  <div className="section-label">Missing / Strengthening Evidence</div>
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5 }}>
-                    {(latestChallenge.missing_evidence || []).map((m, i) => (
-                      <li key={i}>{m}</li>
-                    ))}
-                  </ul>
+                  <h4>Possible connection pool exhaustion</h4>
+                  <p>
+                    Investigate connection limits, query duration,
+                    and connection release behaviour.
+                  </p>
+                  <span>Requires log and metric validation</span>
+                </div>
+              </div>
+
+              <div className="hypothesis-card">
+                <div className="hypothesis-icon">
+                  <Activity size={20} />
+                </div>
+                <div>
+                  <h4>Possible request traffic spike</h4>
+                  <p>
+                    Compare incoming request volume with database
+                    connection usage during the incident.
+                  </p>
+                  <span>Requires traffic analysis</span>
+                </div>
+              </div>
+
+              <div className="hypothesis-card">
+                <div className="hypothesis-icon">
+                  <Network size={20} />
+                </div>
+                <div>
+                  <h4>Possible downstream service delay</h4>
+                  <p>
+                    Examine whether slow database responses
+                    affected dependent application services.
+                  </p>
+                  <span>Requires service trace correlation</span>
                 </div>
               </div>
             </div>
           )}
-        </div>
+
+          {activeTab === "Agent Activity" && (
+            <div className="investigation-agent-list">
+              {agents.map((agent) => (
+                <div className="investigation-agent-row" key={agent.name}>
+                  <div className="agent-row-icon">
+                    <Bot size={18} />
+                  </div>
+
+                  <div className="agent-row-info">
+                    <strong>{agent.name}</strong>
+                    <span>{agent.role}</span>
+                  </div>
+
+                  <span
+                    className={`agent-status agent-status-${agent.status
+                      .toLowerCase()
+                      .replaceAll(" ", "-")}`}
+                  >
+                    {agent.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="investigation-panel">
+          <div className="investigation-panel-heading">
+            <div>
+              <h3>Forensic Agents</h3>
+              <p>Eight configured investigation roles.</p>
+            </div>
+            <Bot size={21} />
+          </div>
+
+          <div className="investigation-agent-cards">
+            {agents.map((agent, index) => (
+              <div className="investigation-agent-card" key={agent.name}>
+                <button
+                  type="button"
+                  className="agent-card-toggle"
+                  onClick={() =>
+                    setExpandedAgent(
+                      expandedAgent === index ? null : index
+                    )
+                  }
+                >
+                  <div className="agent-card-avatar">
+                    <Bot size={19} />
+                  </div>
+
+                  <div className="agent-card-content">
+                    <strong>{agent.name}</strong>
+                    <span>{agent.role}</span>
+                  </div>
+
+                  {expandedAgent === index ? (
+                    <ChevronUp size={17} />
+                  ) : (
+                    <ChevronDown size={17} />
+                  )}
+                </button>
+
+                <div className="agent-card-status-row">
+                  <span
+                    className={`agent-status agent-status-${agent.status
+                      .toLowerCase()
+                      .replaceAll(" ", "-")}`}
+                  >
+                    {agent.status}
+                  </span>
+                </div>
+
+                {expandedAgent === index && (
+                  <p className="agent-card-description">
+                    {agent.description}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
 
-      {/* Verdict Preview */}
-      {verdict && <VerdictPanel verdict={verdict} />}
+      <section className="investigation-chat-panel">
+        <div className="investigation-chat-heading">
+          <div className="investigation-chat-icon">
+            <MessageSquare size={20} />
+          </div>
 
-      <ConfirmDialog
-        open={confirmReset}
-        title="Reset Demo Environment?"
-        message="This clears simulated incidents, investigations, and generated reports, then restores baseline INC-001 with six demo evidence records."
-        confirmLabel="Reset Demo"
-        danger
-        onConfirm={handleResetDemo}
-        onCancel={() => setConfirmReset(false)}
-      />
+          <div>
+            <h3>Investigation Assistant</h3>
+            <p>Demo conversation interface</p>
+          </div>
+
+          <span className="chat-demo-status">NOT CONNECTED</span>
+        </div>
+
+        <div className="investigation-chat-messages">
+          {messages.map((message, index) => (
+            <div
+              key={index}
+              className={`investigation-message ${
+                message.role === "user" ? "user-message" : "ai-message"
+              }`}
+            >
+              <div className="message-avatar">
+                {message.role === "user" ? (
+                  <CircleDot size={17} />
+                ) : (
+                  <Bot size={17} />
+                )}
+              </div>
+
+              <div className="message-content">
+                <strong>
+                  {message.role === "user" ? "You" : "Investigation Assistant"}
+                </strong>
+                <p>{message.text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <form
+          className="investigation-chat-form"
+          onSubmit={submitQuestion}
+        >
+          <input
+            type="text"
+            placeholder="Ask a question about this investigation..."
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+          />
+
+          <button type="submit" disabled={!question.trim()}>
+            <Send size={17} />
+            Send
+          </button>
+        </form>
+      </section>
+
+      <div className="investigation-disclaimer">
+        <ShieldCheck size={18} />
+        <p>
+          <strong>Forensic assessment notice:</strong> Findings and
+          hypotheses are illustrative. They are not verified conclusions
+          or outputs from a connected AI service.
+        </p>
+      </div>
     </div>
   );
 }
+
+export default InvestigationRoom;

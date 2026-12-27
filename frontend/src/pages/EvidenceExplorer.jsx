@@ -1,305 +1,519 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Search, Eye, ShieldCheck, Info } from 'lucide-react';
-import StatusBadge from '../components/common/StatusBadge';
-import { EmptyState, LoadingState } from '../components/common/States';
-import EvidenceDrawer from '../components/evidence/EvidenceDrawer';
-import { fetchEvidenceList } from '../services/evidenceService';
-import { PREVIEW_EVIDENCE } from '../data/demoPreviewData';
-import { useApp } from '../context/AppContext';
 
-export default function EvidenceExplorer() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { backendConnected, refreshSystemStatus } = useApp();
+import React, { useMemo, useState } from "react";
+import {
+  Search,
+  Filter,
+  FileText,
+  Database,
+  Network,
+  Image,
+  File,
+  ShieldCheck,
+  Clock,
+  HardDrive,
+  Eye,
+  X,
+  Download,
+  RefreshCw,
+  AlertCircle,
+} from "lucide-react";
 
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [usingPreview, setUsingPreview] = useState(false);
+const evidenceRecords = [
+  {
+    id: "EVD-001",
+    name: "server_access.log",
+    type: "Log File",
+    source: "PostgreSQL Server",
+    size: "2.4 MB",
+    collected: "21 Dec 2026, 09:18:32",
+    hash: "a81f9c...d42e",
+    status: "Pending Verification",
+    description:
+      "Sample server access log associated with the database connection incident.",
+  },
+  {
+    id: "EVD-002",
+    name: "database_error.log",
+    type: "Log File",
+    source: "Database Service",
+    size: "1.8 MB",
+    collected: "21 Dec 2026, 09:20:15",
+    hash: "b72e4a...c931",
+    status: "Pending Verification",
+    description:
+      "Sample database error log containing connection-related diagnostic entries.",
+  },
+  {
+    id: "EVD-003",
+    name: "network_capture.pcap",
+    type: "Network Capture",
+    source: "Network Gateway",
+    size: "14.6 MB",
+    collected: "21 Dec 2026, 09:22:40",
+    hash: "c93d8b...a612",
+    status: "Pending Verification",
+    description:
+      "Sample network capture for examining communication between services.",
+  },
+  {
+    id: "EVD-004",
+    name: "system_snapshot.png",
+    type: "Image",
+    source: "Monitoring System",
+    size: "860 KB",
+    collected: "21 Dec 2026, 09:25:10",
+    hash: "d41a7c...e820",
+    status: "Pending Verification",
+    description:
+      "Sample monitoring snapshot showing system resource information.",
+  },
+  {
+    id: "EVD-005",
+    name: "application_trace.log",
+    type: "Log File",
+    source: "Order Service",
+    size: "3.2 MB",
+    collected: "21 Dec 2026, 09:31:05",
+    hash: "e52b9d...f314",
+    status: "Pending Verification",
+    description:
+      "Sample application trace for investigating request and service behaviour.",
+  },
+  {
+    id: "EVD-006",
+    name: "incident_report.pdf",
+    type: "Document",
+    source: "Investigation Workspace",
+    size: "1.1 MB",
+    collected: "21 Dec 2026, 09:40:45",
+    hash: "f63c2e...b705",
+    status: "Pending Verification",
+    description:
+      "Sample incident report prepared for the investigation workspace.",
+  },
+];
 
-  const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('ALL');
-  const [serviceFilter, setServiceFilter] = useState('ALL');
-  const [incidentFilter, setIncidentFilter] = useState('ALL');
-  const [integrityFilter, setIntegrityFilter] = useState('ALL');
-  const [page, setPage] = useState(1);
-  const pageSize = 10;
+const categories = [
+  "All Evidence",
+  "Log File",
+  "Network Capture",
+  "Image",
+  "Document",
+];
 
-  const [selected, setSelected] = useState(null);
+function getEvidenceIcon(type) {
+  if (type === "Log File") return FileText;
+  if (type === "Network Capture") return Network;
+  if (type === "Image") return Image;
+  if (type === "Document") return File;
+  return FileText;
+}
 
-  const loadEvidence = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await fetchEvidenceList({ page: 1, page_size: 100 });
-      const list = Array.isArray(data) ? data : data.items || [];
-      setItems(list);
-      setUsingPreview(false);
-    } catch {
-      setItems(PREVIEW_EVIDENCE);
-      setUsingPreview(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+function EvidenceExplorer() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeCategory, setActiveCategory] =
+    useState("All Evidence");
+  const [selectedEvidence, setSelectedEvidence] = useState(null);
 
-  useEffect(() => {
-    loadEvidence();
-  }, [loadEvidence, backendConnected]);
+  const filteredEvidence = useMemo(() => {
+    return evidenceRecords.filter((item) => {
+      const query = searchTerm.toLowerCase();
 
-  useEffect(() => {
-    const selectedId = searchParams.get('selected');
-    if (selectedId && items.length) {
-      const match = items.find((i) => i.evidence_id === selectedId);
-      if (match) setSelected(match);
-    }
-  }, [searchParams, items]);
+      const matchesSearch =
+        item.id.toLowerCase().includes(query) ||
+        item.name.toLowerCase().includes(query) ||
+        item.source.toLowerCase().includes(query) ||
+        item.type.toLowerCase().includes(query);
 
-  const filterOptions = useMemo(() => {
-    const types = [...new Set(items.map((i) => i.evidence_type).filter(Boolean))];
-    const sources = [...new Set(items.map((i) => i.source).filter(Boolean))];
-    const incidents = [...new Set(items.map((i) => i.incident_id).filter(Boolean))];
-    return { types, sources, incidents };
-  }, [items]);
+      const matchesCategory =
+        activeCategory === "All Evidence" ||
+        item.type === activeCategory;
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return items.filter((item) => {
-      if (typeFilter !== 'ALL' && item.evidence_type !== typeFilter) return false;
-      if (serviceFilter !== 'ALL' && item.source !== serviceFilter) return false;
-      if (incidentFilter !== 'ALL' && item.incident_id !== incidentFilter) return false;
-      if (integrityFilter !== 'ALL' && item.integrity_status !== integrityFilter) return false;
-      if (!q) return true;
-      return (
-        item.evidence_id?.toLowerCase().includes(q) ||
-        item.title?.toLowerCase().includes(q) ||
-        item.source?.toLowerCase().includes(q) ||
-        item.evidence_type?.toLowerCase().includes(q) ||
-        item.incident_id?.toLowerCase().includes(q)
-      );
+      return matchesSearch && matchesCategory;
     });
-  }, [items, search, typeFilter, serviceFilter, incidentFilter, integrityFilter]);
+  }, [searchTerm, activeCategory]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const exportCSV = () => {
+    const headers = [
+      "Evidence ID",
+      "File Name",
+      "Type",
+      "Source",
+      "Size",
+      "Collected",
+      "Hash (Demo)",
+      "Status",
+    ];
 
-  const handleCloseDrawer = () => {
-    setSelected(null);
-    if (searchParams.get('selected')) {
-      searchParams.delete('selected');
-      setSearchParams(searchParams, { replace: true });
-    }
+    const rows = filteredEvidence.map((item) => [
+      item.id,
+      item.name,
+      item.type,
+      item.source,
+      item.size,
+      item.collected,
+      item.hash,
+      item.status,
+    ]);
+
+    const csvContent = [
+      headers,
+      ...rows,
+    ]
+      .map((row) =>
+        row
+          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+
+    const blob = new Blob([csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "nexus-trace-evidence-demo.csv";
+    link.click();
+
+    URL.revokeObjectURL(url);
   };
 
-  const handleVerified = (evidenceId, res) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.evidence_id === evidenceId
-          ? { ...item, integrity_status: res.result, sha256_hash: res.expected_hash || item.sha256_hash }
-          : item
-      )
-    );
-    refreshSystemStatus();
+  const resetFilters = () => {
+    setSearchTerm("");
+    setActiveCategory("All Evidence");
   };
 
   return (
-    <div>
-      <div className="page-header">
+    <div className="evidence-page">
+      <div className="evidence-header">
         <div>
-          <h2 className="page-heading">Evidence Explorer</h2>
-          <p className="page-description">
-            Explore, search and validate forensic evidence collected across infrastructure services.
+          <div className="evidence-eyebrow">
+            <Database size={15} />
+            DIGITAL FORENSICS
+          </div>
+
+          <h1>Evidence Explorer</h1>
+
+          <p>
+            Search, inspect, and manage digital evidence
+            collected during forensic investigations.
           </p>
         </div>
-        <div className="header-actions">
-          <StatusBadge status={usingPreview ? 'DEMO' : 'INFO'} label={usingPreview ? 'DEMO PREVIEW' : `${items.length} RECORDS`} />
+
+        <div className="evidence-demo-label">
+          <span></span>
+          DEMO DATA
         </div>
       </div>
 
-      {usingPreview && (
-        <div className="notice-banner warning">
-          <Info size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-          <span>
-            Backend offline — displaying six simulated demo evidence metadata entries with status <strong>PENDING</strong>. No SHA-256 hashes are fabricated client-side.
+      <div className="evidence-stats">
+        <div className="evidence-stat-card">
+          <div className="evidence-stat-icon blue">
+            <Database size={21} />
+          </div>
+          <div>
+            <strong>06</strong>
+            <span>Total Evidence</span>
+          </div>
+        </div>
+
+        <div className="evidence-stat-card">
+          <div className="evidence-stat-icon purple">
+            <FileText size={21} />
+          </div>
+          <div>
+            <strong>03</strong>
+            <span>Log Files</span>
+          </div>
+        </div>
+
+        <div className="evidence-stat-card">
+          <div className="evidence-stat-icon orange">
+            <HardDrive size={21} />
+          </div>
+          <div>
+            <strong>24 MB</strong>
+            <span>Sample Data Size</span>
+          </div>
+        </div>
+
+        <div className="evidence-stat-card">
+          <div className="evidence-stat-icon green">
+            <ShieldCheck size={21} />
+          </div>
+          <div>
+            <strong>Pending</strong>
+            <span>Integrity Checks</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="evidence-toolbar">
+        <div className="evidence-search">
+          <Search size={18} />
+          <input
+            type="text"
+            placeholder="Search by evidence ID, filename, or source..."
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm("")}
+              title="Clear search"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <button
+          className="evidence-export-btn"
+          type="button"
+          onClick={exportCSV}
+        >
+          <Download size={16} />
+          Export CSV
+        </button>
+      </div>
+
+      <div className="evidence-filter-row">
+        <div className="evidence-filter-title">
+          <Filter size={16} />
+          Filter by type
+        </div>
+
+        <div className="evidence-category-list">
+          {categories.map((category) => (
+            <button
+              type="button"
+              key={category}
+              className={
+                activeCategory === category ? "active" : ""
+              }
+              onClick={() => setActiveCategory(category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+
+        <button
+          className="evidence-reset-btn"
+          type="button"
+          onClick={resetFilters}
+        >
+          <RefreshCw size={14} />
+          Reset
+        </button>
+      </div>
+
+      <div className="evidence-table-card">
+        <div className="evidence-table-heading">
+          <div>
+            <h3>Evidence Records</h3>
+            <p>
+              Showing {filteredEvidence.length} of{" "}
+              {evidenceRecords.length} sample records
+            </p>
+          </div>
+
+          <span className="evidence-record-count">
+            {filteredEvidence.length} Records
           </span>
         </div>
-      )}
 
-      <div className="filter-bar">
-        <div className="input-wrap">
-          <Search size={15} className="input-icon" />
-          <input
-            className="input with-icon"
-            placeholder="Search by evidence ID, title, source, or incident..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
+        <div className="evidence-table-wrapper">
+          <table className="evidence-table">
+            <thead>
+              <tr>
+                <th>Evidence ID</th>
+                <th>File Name</th>
+                <th>Type</th>
+                <th>Source</th>
+                <th>Size</th>
+                <th>Integrity Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredEvidence.map((item) => {
+                const Icon = getEvidenceIcon(item.type);
+
+                return (
+                  <tr key={item.id}>
+                    <td>
+                      <strong className="evidence-id">
+                        {item.id}
+                      </strong>
+                    </td>
+
+                    <td>
+                      <div className="evidence-file-cell">
+                        <div className="evidence-file-icon">
+                          <Icon size={18} />
+                        </div>
+                        <strong>{item.name}</strong>
+                      </div>
+                    </td>
+
+                    <td>
+                      <span className="evidence-type-tag">
+                        {item.type}
+                      </span>
+                    </td>
+
+                    <td>{item.source}</td>
+
+                    <td>{item.size}</td>
+
+                    <td>
+                      <span className="evidence-status-pending">
+                        <AlertCircle size={14} />
+                        Pending
+                      </span>
+                    </td>
+
+                    <td>
+                      <button
+                        type="button"
+                        className="evidence-view-btn"
+                        onClick={() => setSelectedEvidence(item)}
+                      >
+                        <Eye size={15} />
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {filteredEvidence.length === 0 && (
+                <tr>
+                  <td colSpan="7">
+                    <div className="evidence-empty">
+                      <Search size={28} />
+                      <strong>No evidence found</strong>
+                      <span>
+                        Try changing your search or filter.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                      >
+                        Clear filters
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
-        <select
-          className="select"
-          value={typeFilter}
-          onChange={(e) => {
-            setTypeFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by evidence type"
-        >
-          <option value="ALL">All Types</option>
-          {filterOptions.types.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
-        <select
-          className="select"
-          value={serviceFilter}
-          onChange={(e) => {
-            setServiceFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by service"
-        >
-          <option value="ALL">All Services</option>
-          {filterOptions.sources.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-        <select
-          className="select"
-          value={incidentFilter}
-          onChange={(e) => {
-            setIncidentFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by incident"
-        >
-          <option value="ALL">All Incidents</option>
-          {filterOptions.incidents.map((inc) => (
-            <option key={inc} value={inc}>{inc}</option>
-          ))}
-        </select>
-        <select
-          className="select"
-          value={integrityFilter}
-          onChange={(e) => {
-            setIntegrityFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by integrity status"
-        >
-          <option value="ALL">All Integrity</option>
-          <option value="VERIFIED">VERIFIED</option>
-          <option value="PENDING">PENDING</option>
-          <option value="MISMATCH">MISMATCH</option>
-          <option value="ERROR">ERROR</option>
-        </select>
       </div>
 
-      <div className="card">
-        {loading ? (
-          <LoadingState rows={6} label="Loading forensic evidence inventory..." />
-        ) : paged.length === 0 ? (
-          <EmptyState
-            title="No matching evidence records"
-            description="Try adjusting your search query or clearing filters."
-          />
-        ) : (
-          <>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Evidence ID</th>
-                    <th>Source</th>
-                    <th>Evidence Type</th>
-                    <th>Timestamp (UTC)</th>
-                    <th>Incident</th>
-                    <th>Integrity Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((item) => (
-                    <tr key={item.evidence_id} className="clickable" onClick={() => setSelected(item)}>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                          <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                            {item.evidence_id}
-                          </span>
-                          {item.is_demo && <StatusBadge status="DEMO" />}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{item.title}</div>
-                      </td>
-                      <td>{item.source}</td>
-                      <td>
-                        <span className="badge badge-neutral">{item.evidence_type}</span>
-                      </td>
-                      <td className="mono" style={{ fontSize: 12 }}>
-                        {item.event_timestamp ? new Date(item.event_timestamp).toISOString().replace('T', ' ').slice(0, 19) : 'Missing'}
-                      </td>
-                      <td className="mono" style={{ fontWeight: 600 }}>{item.incident_id}</td>
-                      <td>
-                        <StatusBadge status={item.integrity_status} dot />
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelected(item);
-                            }}
-                          >
-                            <Eye size={13} /> Inspect
-                          </button>
-                          <button
-                            className="btn btn-ghost btn-sm"
-                            title="Open verification controls"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelected(item);
-                            }}
-                          >
-                            <ShieldCheck size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <div className="evidence-info-banner">
+        <ShieldCheck size={19} />
+        <div>
+          <strong>Evidence integrity information</strong>
+          <p>
+            Hash values displayed in this demonstration are
+            placeholders. SHA-256 integrity verification has not
+            been performed.
+          </p>
+        </div>
+      </div>
+
+      {selectedEvidence && (
+        <div
+          className="evidence-modal-overlay"
+          onClick={() => setSelectedEvidence(null)}
+        >
+          <div
+            className="evidence-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="evidence-modal-header">
+              <div>
+                <span>FORENSIC EVIDENCE DETAILS</span>
+                <h2>{selectedEvidence.name}</h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedEvidence(null)}
+                title="Close"
+              >
+                <X size={20} />
+              </button>
             </div>
 
-            <div className="pagination">
-              <span>
-                Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filtered.length)} of {filtered.length} records
-              </span>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  Previous
-                </button>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </button>
+            <div className="evidence-modal-body">
+              <div className="evidence-modal-field">
+                <span>Evidence ID</span>
+                <strong>{selectedEvidence.id}</strong>
+              </div>
+
+              <div className="evidence-modal-field">
+                <span>File Type</span>
+                <strong>{selectedEvidence.type}</strong>
+              </div>
+
+              <div className="evidence-modal-field">
+                <span>Source</span>
+                <strong>{selectedEvidence.source}</strong>
+              </div>
+
+              <div className="evidence-modal-field">
+                <span>File Size</span>
+                <strong>{selectedEvidence.size}</strong>
+              </div>
+
+              <div className="evidence-modal-field">
+                <span>Collection Time</span>
+                <strong>
+                  <Clock size={14} />
+                  {selectedEvidence.collected}
+                </strong>
+              </div>
+
+              <div className="evidence-modal-field">
+                <span>SHA-256 Hash (Placeholder)</span>
+                <strong className="evidence-hash">
+                  {selectedEvidence.hash}
+                </strong>
+              </div>
+
+              <div className="evidence-modal-description">
+                <span>Description</span>
+                <p>{selectedEvidence.description}</p>
+              </div>
+
+              <div className="evidence-modal-warning">
+                <AlertCircle size={17} />
+                This is sample evidence metadata. No original
+                evidence file or verified hash is attached.
               </div>
             </div>
-          </>
-        )}
-      </div>
 
-      <EvidenceDrawer
-        evidence={selected}
-        onClose={handleCloseDrawer}
-        onVerified={handleVerified}
-      />
+            <div className="evidence-modal-footer">
+              <button
+                type="button"
+                onClick={() => setSelectedEvidence(null)}
+              >
+                Close Details
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+export default EvidenceExplorer;
