@@ -1,83 +1,133 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
-import { AppProvider } from './context/AppContext';
-import ProtectedRoute from './components/auth/ProtectedRoute';
-import AppLayout from './components/layout/AppLayout';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
-import ProfileSettings from './pages/ProfileSettings';
-import Dashboard from './pages/Dashboard';
-import EvidenceExplorer from './pages/EvidenceExplorer';
-import IncidentTimeline from './pages/IncidentTimeline';
-import EvidenceGraph from './pages/EvidenceGraph';
-import InvestigationRoom from './pages/InvestigationRoom';
-import IncidentReplay from './pages/IncidentReplay';
-import BlastRadius from './pages/BlastRadius';
-import Benchmarking from './pages/Benchmarking';
-import Copilot from './pages/Copilot';
-import ForensicReport from './pages/ForensicReport';
-import TrustPassports from './pages/TrustPassports';
-import PassportVerification from './pages/PassportVerification';
-import SecurityAudit from './pages/SecurityAudit';
-import UserManagement from './pages/UserManagement';
-import Settings from './pages/Settings';
 
-function ShellPage({ allowedRoles, children }) {
+import React from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  NavLink,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
+
+import {
+  Shield,
+  LayoutDashboard,
+  Database,
+  Clock,
+  GitBranch,
+  BrainCircuit,
+  FileText,
+  Settings,
+  Activity,
+} from "lucide-react";
+
+import Dashboard from "./pages/Dashboard";
+import EvidenceExplorer from "./pages/EvidenceExplorer";
+import IncidentTimeline from "./pages/IncidentTimeline";
+import EvidenceGraph from "./pages/EvidenceGraph";
+import InvestigationRoom from "./pages/InvestigationRoom";
+import ForensicReport from "./pages/ForensicReport";
+import SecurityAudit from "./pages/SecurityAudit";
+
+const navigation = [
+  { name: "Overview", path: "/", icon: LayoutDashboard },
+  { name: "Evidence Explorer", path: "/evidence", icon: Database },
+  { name: "Incident Timeline", path: "/timeline", icon: Clock },
+  { name: "Relationship Graph", path: "/graph", icon: GitBranch },
+  { name: "Investigation Room", path: "/investigation", icon: BrainCircuit },
+  { name: "Forensic Report", path: "/report", icon: FileText },
+  { name: "Security & Audit", path: "/security", icon: Settings },
+];
+
+function MainLayout() {
+  const location = useLocation();
+
+  const currentPage =
+    navigation.find((item) => item.path === location.pathname)?.name ||
+    "Overview";
+
   return (
-    <ProtectedRoute allowedRoles={allowedRoles}>
-      <AppLayout>{children}</AppLayout>
-    </ProtectedRoute>
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand sidebar-logo">
+          <div className="brand-icon sidebar-logo-icon">
+            <Shield size={25} />
+          </div>
+          <div>
+            <h2>NEXUS-TRACE</h2>
+            <span>FORENSICS INTELLIGENCE</span>
+          </div>
+        </div>
+
+        <div className="sidebar-label sidebar-section-title">WORKSPACE</div>
+
+        <nav className="sidebar-nav">
+          {navigation.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === "/"}
+                className={({ isActive }) =>
+                  isActive ? "nav-link active" : "nav-link"
+                }
+              >
+                <Icon size={19} />
+                <span>{item.name}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="system-status">
+            <span className="status-dot"></span>
+            Demo Environment
+          </div>
+          <p>Digital Forensics Intelligence Platform</p>
+          <small>Version 1.0.0</small>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div>
+            <span className="breadcrumb">NEXUS-TRACE / </span>
+            <strong>{currentPage}</strong>
+          </div>
+
+          <div className="topbar-right topbar-actions">
+            <span className="topbar-status">
+              <Activity size={16} />
+              System Monitoring
+            </span>
+            <span className="user-avatar">NT</span>
+          </div>
+        </header>
+
+        <div className="page-container page-content">
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/evidence" element={<EvidenceExplorer />} />
+            <Route path="/timeline" element={<IncidentTimeline />} />
+            <Route path="/graph" element={<EvidenceGraph />} />
+            <Route path="/investigation" element={<InvestigationRoom />} />
+            <Route path="/report" element={<ForensicReport />} />
+            <Route path="/security" element={<SecurityAudit />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
+      </main>
+    </div>
   );
 }
 
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <AppProvider>
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-
-            <Route path="/" element={<ShellPage><Dashboard /></ShellPage>} />
-            <Route path="/evidence" element={<ShellPage><EvidenceExplorer /></ShellPage>} />
-            <Route path="/timeline" element={<ShellPage><IncidentTimeline /></ShellPage>} />
-            <Route path="/graph" element={<ShellPage><EvidenceGraph /></ShellPage>} />
-            <Route path="/investigation" element={<ShellPage><InvestigationRoom /></ShellPage>} />
-            <Route path="/investigation/:incidentId" element={<ShellPage><InvestigationRoom /></ShellPage>} />
-            <Route path="/replay" element={<ShellPage><IncidentReplay /></ShellPage>} />
-            <Route path="/blast-radius" element={<ShellPage><BlastRadius /></ShellPage>} />
-            <Route
-              path="/benchmarking"
-              element={<ShellPage allowedRoles={['Administrator', 'Investigator']}><Benchmarking /></ShellPage>}
-            />
-            <Route
-              path="/copilot"
-              element={<ShellPage allowedRoles={['Administrator', 'Investigator']}><Copilot /></ShellPage>}
-            />
-            <Route path="/reports" element={<ShellPage><ForensicReport /></ShellPage>} />
-            <Route path="/passports" element={<ShellPage><TrustPassports /></ShellPage>} />
-            <Route path="/passports/verify" element={<ShellPage><PassportVerification /></ShellPage>} />
-            <Route
-              path="/admin/users"
-              element={<ShellPage allowedRoles={['Administrator']}><UserManagement /></ShellPage>}
-            />
-            <Route
-              path="/security"
-              element={<ShellPage allowedRoles={['Administrator']}><SecurityAudit /></ShellPage>}
-            />
-            <Route
-              path="/settings"
-              element={<ShellPage allowedRoles={['Administrator']}><Settings /></ShellPage>}
-            />
-            <Route path="/profile" element={<ShellPage><ProfileSettings /></ShellPage>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </AppProvider>
-      </AuthProvider>
+      <MainLayout />
     </BrowserRouter>
   );
 }

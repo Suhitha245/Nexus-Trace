@@ -1,361 +1,398 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+
+import React, { useState } from "react";
 import {
-  ReactFlow,
-  Background,
-  Controls,
-  MiniMap,
-  Handle,
-  Position,
-  MarkerType,
-  useNodesState,
-  useEdgesState,
-} from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
-import { RotateCcw, Info, ExternalLink } from 'lucide-react';
-import StatusBadge from '../components/common/StatusBadge';
-import { fetchGraph, fetchIncidents } from '../services/incidentService';
-import { PREVIEW_GRAPH, PREVIEW_INCIDENTS } from '../data/demoPreviewData';
-import { useApp } from '../context/AppContext';
+  Network,
+  Search,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Database,
+  FileText,
+  Server,
+  AlertTriangle,
+  ShieldCheck,
+  Activity,
+  Info,
+} from "lucide-react";
 
-const NODE_COLORS = {
-  Incident: { border: '#dc2626', bg: '#fef2f2', text: '#dc2626' },
-  Service: { border: '#2563eb', bg: '#eff6ff', text: '#1d4ed8' },
-  Evidence: { border: '#16a34a', bg: '#f0fdf4', text: '#15803d' },
-  Event: { border: '#d97706', bg: '#fffbeb', text: '#b45309' },
-  Hypothesis: { border: '#7c3aed', bg: '#f5f3ff', text: '#6d28d9' },
-};
+const graphNodes = [
+  {
+    id: "INC-001",
+    label: "INC-001",
+    subtitle: "Database Pool Saturation",
+    type: "incident",
+    icon: AlertTriangle,
+    x: 50,
+    y: 12,
+  },
+  {
+    id: "EVD-001",
+    label: "EVD-001",
+    subtitle: "server_access.log",
+    type: "evidence",
+    icon: FileText,
+    x: 18,
+    y: 39,
+  },
+  {
+    id: "EVD-002",
+    label: "EVD-002",
+    subtitle: "database_error.log",
+    type: "evidence",
+    icon: FileText,
+    x: 39,
+    y: 39,
+  },
+  {
+    id: "EVD-003",
+    label: "EVD-003",
+    subtitle: "network_capture.pcap",
+    type: "evidence",
+    icon: FileText,
+    x: 61,
+    y: 39,
+  },
+  {
+    id: "EVD-004",
+    label: "EVD-004",
+    subtitle: "system_snapshot.png",
+    type: "evidence",
+    icon: FileText,
+    x: 82,
+    y: 39,
+  },
+  {
+    id: "DB",
+    label: "PostgreSQL",
+    subtitle: "Database Service",
+    type: "service",
+    icon: Database,
+    x: 30,
+    y: 75,
+  },
+  {
+    id: "API",
+    label: "API Gateway",
+    subtitle: "Infrastructure Service",
+    type: "service",
+    icon: Server,
+    x: 70,
+    y: 75,
+  },
+];
 
-function ForensicNode({ data, selected }) {
-  const palette = NODE_COLORS[data.node_type] || NODE_COLORS.Service;
-  return (
-    <div
-      className="graph-node"
-      style={{
-        borderColor: selected ? '#172438' : palette.border,
-        background: data.dimmed ? '#f8fafc' : palette.bg,
-        opacity: data.dimmed ? 0.35 : 1,
-        boxShadow: selected ? '0 0 0 3px rgba(37, 99, 235, 0.25)' : undefined,
-      }}
-    >
-      <Handle type="target" position={Position.Top} style={{ background: palette.border }} />
-      <div className="graph-node-type" style={{ color: palette.text }}>
-        {data.node_type}
-      </div>
-      <div className="graph-node-label">{data.label}</div>
-      <Handle type="source" position={Position.Bottom} style={{ background: palette.border }} />
-    </div>
+const graphEdges = [
+  ["INC-001", "EVD-001"],
+  ["INC-001", "EVD-002"],
+  ["INC-001", "EVD-003"],
+  ["INC-001", "EVD-004"],
+  ["EVD-001", "DB"],
+  ["EVD-002", "DB"],
+  ["EVD-003", "API"],
+  ["EVD-004", "API"],
+];
+
+function EvidenceGraph() {
+  const [selectedNode, setSelectedNode] = useState("INC-001");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [zoom, setZoom] = useState(1);
+
+  const selected = graphNodes.find(
+    (node) => node.id === selectedNode
   );
-}
 
-const nodeTypes = { forensic: ForensicNode };
+  const filteredNodes = graphNodes.filter((node) => {
+    const query = searchTerm.toLowerCase();
 
-function buildFlowData(rawGraph) {
-  const rawNodes = rawGraph?.nodes || [];
-  const rawEdges = rawGraph?.edges || [];
-
-  const nodes = rawNodes.map((n, idx) => {
-    const col = idx % 3;
-    const row = Math.floor(idx / 3);
-    const pos = n.position || { x: 80 + col * 240, y: 40 + row * 150 };
-    const nodeType = n.type || n.node_type || n.data?.node_type || 'Service';
-    return {
-      id: n.id || n.node_id,
-      type: 'forensic',
-      position: pos,
-      data: {
-        ...(n.data || {}),
-        id: n.id || n.node_id,
-        label: n.label || n.data?.label || n.id,
-        node_type: nodeType,
-      },
-    };
+    return (
+      node.label.toLowerCase().includes(query) ||
+      node.subtitle.toLowerCase().includes(query)
+    );
   });
 
-  const edges = rawEdges.map((e, idx) => {
-    const rel = e.relationship_type || e.label || 'ASSOCIATED_WITH';
-    const isContra = rel === 'CONTRADICTS';
-    const isSupport = rel === 'SUPPORTS';
-    const stroke = isContra ? '#dc2626' : isSupport ? '#16a34a' : '#64748b';
-    return {
-      id: e.id || `edge-${idx}`,
-      source: e.source || e.source_node_id,
-      target: e.target || e.target_node_id,
-      label: rel,
-      animated: false,
-      style: {
-        stroke,
-        strokeWidth: 1.6,
-        strokeDasharray: rel === 'ASSOCIATED_WITH' || rel === 'OCCURRED_BEFORE' ? '5 4' : undefined,
-      },
-      labelStyle: { fontSize: 10, fill: '#334155', fontWeight: 600 },
-      labelBgStyle: { fill: '#ffffff', fillOpacity: 0.92 },
-      markerEnd: { type: MarkerType.ArrowClosed, color: stroke, width: 16, height: 16 },
-      data: { relationship_type: rel, ...(e.metadata || {}) },
-    };
-  });
+  const visibleIds = new Set(filteredNodes.map((node) => node.id));
 
-  return { nodes, edges };
-}
-
-export default function EvidenceGraph() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { selectedIncidentId, setSelectedIncidentId } = useApp();
-
-  const [incidents, setIncidents] = useState(PREVIEW_INCIDENTS);
-  const [incidentId, setIncidentId] = useState(searchParams.get('incident') || selectedIncidentId || 'INC-001');
-  const [rawGraph, setRawGraph] = useState(PREVIEW_GRAPH);
-  const [usingPreview, setUsingPreview] = useState(false);
-
-  const [typeFilter, setTypeFilter] = useState('ALL');
-  const [edgeFilter, setEdgeFilter] = useState('ALL');
-  const [selectedNodeId, setSelectedNodeId] = useState(searchParams.get('node') || null);
-
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
-
-  useEffect(() => {
-    fetchIncidents()
-      .then((data) => {
-        const list = Array.isArray(data) ? data : data.items || [];
-        if (list.length) setIncidents(list);
-      })
-      .catch(() => setIncidents(PREVIEW_INCIDENTS));
-  }, []);
-
-  const loadGraph = useCallback(async () => {
-    try {
-      const data = await fetchGraph(incidentId);
-      setRawGraph(data);
-      setUsingPreview(false);
-    } catch {
-      setRawGraph(PREVIEW_GRAPH);
-      setUsingPreview(true);
-    }
-  }, [incidentId]);
-
-  useEffect(() => {
-    setSelectedIncidentId(incidentId);
-    loadGraph();
-  }, [incidentId, loadGraph, setSelectedIncidentId]);
-
-  const applyLayoutAndFilters = useCallback(() => {
-    const built = buildFlowData(rawGraph);
-    const filteredEdges = built.edges.filter(
-      (e) => edgeFilter === 'ALL' || e.data.relationship_type === edgeFilter
-    );
-    const filteredNodes = built.nodes.filter(
-      (n) => typeFilter === 'ALL' || n.data.node_type === typeFilter
-    );
-    const validIds = new Set(filteredNodes.map((n) => n.id));
-    const visibleEdges = filteredEdges.filter((e) => validIds.has(e.source) && validIds.has(e.target));
-
-    const connectedIds = new Set();
-    if (selectedNodeId) {
-      connectedIds.add(selectedNodeId);
-      visibleEdges.forEach((e) => {
-        if (e.source === selectedNodeId) connectedIds.add(e.target);
-        if (e.target === selectedNodeId) connectedIds.add(e.source);
-      });
-    }
-
-    setNodes(
-      filteredNodes.map((n) => ({
-        ...n,
-        data: {
-          ...n.data,
-          dimmed: Boolean(selectedNodeId && !connectedIds.has(n.id)),
-        },
-      }))
-    );
-    setEdges(
-      visibleEdges.map((e) => ({
-        ...e,
-        style: {
-          ...e.style,
-          opacity:
-            selectedNodeId && e.source !== selectedNodeId && e.target !== selectedNodeId ? 0.18 : 1,
-        },
-      }))
-    );
-  }, [rawGraph, typeFilter, edgeFilter, selectedNodeId, setNodes, setEdges]);
-
-  useEffect(() => {
-    applyLayoutAndFilters();
-  }, [applyLayoutAndFilters]);
-
-  const selectedNode = useMemo(
-    () => nodes.find((n) => n.id === selectedNodeId) || null,
-    [nodes, selectedNodeId]
+  const visibleEdges = graphEdges.filter(
+    ([from, to]) => visibleIds.has(from) && visibleIds.has(to)
   );
 
-  const connectedEdges = useMemo(
-    () =>
-      selectedNodeId
-        ? edges.filter((e) => e.source === selectedNodeId || e.target === selectedNodeId)
-        : [],
-    [edges, selectedNodeId]
-  );
+  const getNode = (id) =>
+    graphNodes.find((node) => node.id === id);
+
+  const resetGraph = () => {
+    setSelectedNode("INC-001");
+    setSearchTerm("");
+    setZoom(1);
+  };
 
   return (
-    <div>
-      <div className="page-header">
+    <div className="graph-page">
+      <div className="graph-header">
         <div>
-          <h2 className="page-heading">Relationship Graph</h2>
-          <p className="page-description">
-            Explore relationships between incidents, infrastructure services, evidence and AI-generated hypotheses.
+          <div className="graph-eyebrow">
+            <Network size={15} />
+            FORENSIC INTELLIGENCE
+          </div>
+
+          <h1>Relationship Graph</h1>
+
+          <p>
+            Explore connections between incidents, evidence
+            records, and infrastructure services.
           </p>
         </div>
-        <div className="header-actions">
-          <StatusBadge status={usingPreview ? 'DEMO' : 'INFO'} label={usingPreview ? 'DEMO PREVIEW' : 'NETWORKX GRAPH'} />
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              setSelectedNodeId(null);
-              applyLayoutAndFilters();
-            }}
-          >
-            <RotateCcw size={14} /> Reset Layout
-          </button>
+
+        <div className="graph-demo-label">
+          <span></span>
+          DEMO DATA
         </div>
       </div>
 
-      <div className="notice-banner">
-        <Info size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-        <span>
-          <strong>Non-Causal Graph Notice:</strong>{' '}
-          {rawGraph?.non_causal_notice ||
-            'Dashed edges indicate association or temporal ordering only and must not be interpreted as proof of causation.'}
-        </span>
-      </div>
-
-      <div className="filter-bar">
-        <select
-          className="select"
-          value={incidentId}
-          onChange={(e) => setIncidentId(e.target.value)}
-          aria-label="Select incident"
-        >
-          {incidents.map((inc) => (
-            <option key={inc.incident_id} value={inc.incident_id}>
-              {inc.incident_id} — {inc.title}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select"
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          aria-label="Filter by node type"
-        >
-          <option value="ALL">All Node Types</option>
-          {Object.keys(NODE_COLORS).map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
-        <select
-          className="select"
-          value={edgeFilter}
-          onChange={(e) => setEdgeFilter(e.target.value)}
-          aria-label="Filter by relationship type"
-        >
-          <option value="ALL">All Edge Types</option>
-          <option value="ASSOCIATED_WITH">ASSOCIATED_WITH</option>
-          <option value="GENERATED_BY">GENERATED_BY</option>
-          <option value="DEPENDS_ON">DEPENDS_ON</option>
-          <option value="OCCURRED_BEFORE">OCCURRED_BEFORE</option>
-          <option value="SUPPORTS">SUPPORTS</option>
-          <option value="CONTRADICTS">CONTRADICTS</option>
-        </select>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
-          {Object.entries(NODE_COLORS).map(([type, color]) => (
-            <span
-              key={type}
-              className="badge"
-              style={{ background: color.bg, borderColor: color.border, color: color.text }}
-            >
-              {type}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div className="graph-layout">
-        <div className="graph-canvas-card">
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onNodeClick={(_, node) => setSelectedNodeId(node.id)}
-            onPaneClick={() => setSelectedNodeId(null)}
-            fitView
-          >
-            <Background color="#e2e8f0" gap={20} />
-            <Controls />
-            <MiniMap zoomable pannable />
-          </ReactFlow>
-        </div>
-
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <div className="card-header">
-            <h3 className="card-title">Node Inspector</h3>
+      <div className="graph-summary">
+        <div className="graph-summary-card">
+          <Network size={20} />
+          <div>
+            <strong>{filteredNodes.length}</strong>
+            <span>Graph Nodes</span>
           </div>
-          <div className="card-body" style={{ overflowY: 'auto', flex: 1 }}>
-            {!selectedNode ? (
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                Click any node on the canvas to highlight connected relationships and inspect metadata.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
-                    <span className="mono" style={{ fontWeight: 700, fontSize: 12 }}>
-                      {selectedNode.id}
-                    </span>
-                    <span className="badge badge-info">{selectedNode.data.node_type}</span>
-                  </div>
-                  <div style={{ fontSize: 15, fontWeight: 600 }}>{selectedNode.data.label}</div>
-                </div>
+        </div>
 
-                <div className="hash-box" style={{ whiteSpace: 'pre-wrap' }}>
-                  {JSON.stringify(selectedNode.data, null, 2)}
-                </div>
+        <div className="graph-summary-card">
+          <Activity size={20} />
+          <div>
+            <strong>{visibleEdges.length}</strong>
+            <span>Connections</span>
+          </div>
+        </div>
 
-                <div>
-                  <div className="section-label">Connected Relationships ({connectedEdges.length})</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {connectedEdges.map((e) => (
-                      <div key={e.id} className="hash-box" style={{ padding: '7px 10px', fontSize: 11.5 }}>
-                        <strong>{e.source}</strong> → <em>{e.data.relationship_type}</em> → <strong>{e.target}</strong>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+        <div className="graph-summary-card">
+          <FileText size={20} />
+          <div>
+            <strong>4</strong>
+            <span>Evidence Records</span>
+          </div>
+        </div>
 
-                {selectedNode.data.node_type === 'Evidence' && (
+        <div className="graph-summary-card">
+          <Server size={20} />
+          <div>
+            <strong>2</strong>
+            <span>Services</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="graph-workspace">
+        <div className="graph-toolbar">
+          <div className="graph-search">
+            <Search size={17} />
+            <input
+              type="text"
+              placeholder="Search nodes..."
+              value={searchTerm}
+              onChange={(event) =>
+                setSearchTerm(event.target.value)
+              }
+            />
+          </div>
+
+          <div className="graph-controls">
+            <button
+              type="button"
+              title="Zoom out"
+              onClick={() =>
+                setZoom((value) => Math.max(0.7, value - 0.1))
+              }
+            >
+              <ZoomOut size={17} />
+            </button>
+
+            <span>{Math.round(zoom * 100)}%</span>
+
+            <button
+              type="button"
+              title="Zoom in"
+              onClick={() =>
+                setZoom((value) => Math.min(1.5, value + 0.1))
+              }
+            >
+              <ZoomIn size={17} />
+            </button>
+
+            <button
+              type="button"
+              title="Reset graph"
+              onClick={resetGraph}
+            >
+              <RotateCcw size={17} />
+            </button>
+          </div>
+        </div>
+
+        <div className="graph-content">
+          <div className="graph-canvas">
+            <div
+              className="graph-canvas-inner"
+              style={{
+                transform: `scale(${zoom})`,
+              }}
+            >
+              <svg
+                className="graph-lines"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+              >
+                {visibleEdges.map(([from, to]) => {
+                  const start = getNode(from);
+                  const end = getNode(to);
+
+                  if (!start || !end) return null;
+
+                  return (
+                    <line
+                      key={`${from}-${to}`}
+                      x1={start.x}
+                      y1={start.y + 7}
+                      x2={end.x}
+                      y2={end.y}
+                      stroke="#9aaac0"
+                      strokeWidth="0.35"
+                      strokeDasharray="1.2 0.8"
+                    />
+                  );
+                })}
+              </svg>
+
+              {filteredNodes.map((node) => {
+                const Icon = node.icon;
+
+                return (
                   <button
-                    className="btn btn-primary btn-sm"
-                    onClick={() => navigate(`/evidence?selected=${selectedNode.id}`)}
+                    type="button"
+                    key={node.id}
+                    className={`graph-node graph-node-${node.type} ${
+                      selectedNode === node.id
+                        ? "graph-node-selected"
+                        : ""
+                    }`}
+                    style={{
+                      left: `${node.x}%`,
+                      top: `${node.y}%`,
+                    }}
+                    onClick={() => setSelectedNode(node.id)}
                   >
-                    <ExternalLink size={14} /> Open in Evidence Explorer
+                    <Icon size={18} />
+
+                    <strong>{node.label}</strong>
+
+                    <span>{node.subtitle}</span>
                   </button>
-                )}
-                {selectedNode.data.node_type === 'Incident' && (
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={() => navigate(`/investigation/${selectedNode.id}`)}
-                  >
-                    <ExternalLink size={14} /> Open Investigation Room
-                  </button>
-                )}
+                );
+              })}
+            </div>
+
+            {filteredNodes.length === 0 && (
+              <div className="graph-empty">
+                <Search size={28} />
+                <strong>No matching nodes found</strong>
+                <span>Try another search term.</span>
               </div>
             )}
           </div>
+
+          <aside className="graph-details">
+            <div className="graph-details-heading">
+              <div>
+                <span>NODE DETAILS</span>
+                <h3>Selected Entity</h3>
+              </div>
+              <Info size={19} />
+            </div>
+
+            {selected && visibleIds.has(selected.id) ? (
+              <>
+                <div className={`graph-detail-icon graph-detail-${selected.type}`}>
+                  {React.createElement(selected.icon, {
+                    size: 25,
+                  })}
+                </div>
+
+                <h2>{selected.label}</h2>
+                <p className="graph-detail-subtitle">
+                  {selected.subtitle}
+                </p>
+
+                <div className="graph-detail-field">
+                  <span>Node ID</span>
+                  <strong>{selected.id}</strong>
+                </div>
+
+                <div className="graph-detail-field">
+                  <span>Node Type</span>
+                  <strong className="graph-type">
+                    {selected.type}
+                  </strong>
+                </div>
+
+                <div className="graph-detail-field">
+                  <span>Connections</span>
+                  <strong>
+                    {
+                      graphEdges.filter(
+                        ([from, to]) =>
+                          from === selected.id ||
+                          to === selected.id
+                      ).length
+                    }
+                  </strong>
+                </div>
+
+                <div className="graph-detail-note">
+                  <Info size={15} />
+                  <span>
+                    This relationship is illustrative demo data.
+                    It is not a verified forensic finding.
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="graph-select-prompt">
+                <Network size={28} />
+                <p>Select a visible node to view its details.</p>
+              </div>
+            )}
+          </aside>
         </div>
+
+        <div className="graph-legend">
+          <span>
+            <i className="legend-dot legend-incident"></i>
+            Incident
+          </span>
+
+          <span>
+            <i className="legend-dot legend-evidence"></i>
+            Evidence
+          </span>
+
+          <span>
+            <i className="legend-dot legend-service"></i>
+            Infrastructure
+          </span>
+        </div>
+      </div>
+
+      <div className="graph-notice">
+        <ShieldCheck size={18} />
+        <p>
+          <strong>Integrity notice:</strong> Relationships shown
+          here are sample connections for the NEXUS-TRACE interface.
+          Actual relationships require backend analysis and evidence
+          verification.
+        </p>
       </div>
     </div>
   );
 }
+
+export default EvidenceGraph;
