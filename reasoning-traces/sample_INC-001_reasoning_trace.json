@@ -1,0 +1,247 @@
+{
+  "incident_id": "INC-001",
+  "items": [
+    {
+      "trace_id": "TRC-BCDB4DC4BD",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 1,
+      "stage_type": "AGENT_EXECUTION",
+      "agent_name": "Sentinel Agent",
+      "summary": "Detected 4 anomaly indicator(s) [DETECTED].",
+      "evidence_refs": [],
+      "details": {
+        "findings": [
+          {
+            "service": "API Gateway",
+            "event": "Latency warning (842 ms >= 500 ms warning threshold)",
+            "reasons": [
+              "Latency warning (842 ms >= 500 ms warning threshold)"
+            ],
+            "severity": "MEDIUM",
+            "detection_status": "DETECTED",
+            "method": "rule_based_and_zscore"
+          },
+          {
+            "service": "Order Service",
+            "event": "Latency warning (615 ms >= 500 ms warning threshold)",
+            "reasons": [
+              "Latency warning (615 ms >= 500 ms warning threshold)"
+            ],
+            "severity": "MEDIUM",
+            "detection_status": "DETECTED",
+            "method": "rule_based_and_zscore"
+          },
+          {
+            "service": "Payment Service",
+            "event": "Elevated latency (2340 ms >= 1500 ms critical threshold)",
+            "reasons": [
+              "Elevated latency (2340 ms >= 1500 ms critical threshold)"
+            ],
+            "severity": "HIGH",
+            "detection_status": "DETECTED",
+            "method": "rule_based_and_zscore"
+          },
+          {
+            "service": "PostgreSQL",
+            "event": "Elevated latency (1890 ms >= 1500 ms critical threshold)",
+            "reasons": [
+              "Elevated latency (1890 ms >= 1500 ms critical threshold)"
+            ],
+            "severity": "HIGH",
+            "detection_status": "DETECTED",
+            "method": "rule_based_and_zscore"
+          }
+        ]
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.839136"
+    },
+    {
+      "trace_id": "TRC-5D8A30EA60",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 2,
+      "stage_type": "EVIDENCE_EXAMINED",
+      "agent_name": "Evidence Collector Agent",
+      "summary": "Collected 6 read-only evidence record(s).",
+      "evidence_refs": [
+        "EVD-001",
+        "EVD-002",
+        "EVD-003",
+        "EVD-004",
+        "EVD-005",
+        "EVD-006"
+      ],
+      "details": {
+        "tool": "read_only_evidence_connector"
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.855931"
+    },
+    {
+      "trace_id": "TRC-2242C80B38",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 3,
+      "stage_type": "TOOL_CALL",
+      "agent_name": "Integrity Agent",
+      "summary": "SHA-256 verification: 6 VERIFIED, 0 MISMATCH, 0 ERROR.",
+      "evidence_refs": [
+        "EVD-001",
+        "EVD-002",
+        "EVD-003",
+        "EVD-004",
+        "EVD-005",
+        "EVD-006"
+      ],
+      "details": {
+        "total": 6,
+        "verified": 6,
+        "pending": 0,
+        "mismatched": 0,
+        "error": 0
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.914978"
+    },
+    {
+      "trace_id": "TRC-8CF2AD9BFC",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 4,
+      "stage_type": "AGENT_EXECUTION",
+      "agent_name": "Timeline Agent",
+      "summary": "Normalized 6 UTC event(s); isolated 0 missing-timestamp record(s).",
+      "evidence_refs": [],
+      "details": {
+        "clock_skew_count": 0
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.926781"
+    },
+    {
+      "trace_id": "TRC-B168B407FF",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 5,
+      "stage_type": "TOOL_CALL",
+      "agent_name": "Relationship Agent",
+      "summary": "Built NetworkX graph (18 nodes, 26 edges).",
+      "evidence_refs": [],
+      "details": {
+        "node_count": 18,
+        "edge_count": 26,
+        "connected_components": 1
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.944332"
+    },
+    {
+      "trace_id": "TRC-37337AFD47",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 6,
+      "stage_type": "HYPOTHESIS_CREATED",
+      "agent_name": "Hypothesis Agent",
+      "summary": "HYP-7C0BF8-01: Database Connection Pool Exhaustion (alignment score 48/100, mode=DETERMINISTIC_FALLBACK).",
+      "evidence_refs": [
+        "EVD-001",
+        "EVD-002",
+        "EVD-005",
+        "EVD-006",
+        "EVD-003"
+      ],
+      "details": {
+        "contradictory": [
+          "EVD-006"
+        ],
+        "missing": [
+          "Query execution plan / pg_stat_statements dump identifying lock-holding SQL.",
+          "Replica autoscaling telemetry during the incident window."
+        ]
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.957427"
+    },
+    {
+      "trace_id": "TRC-124E438762",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 6,
+      "stage_type": "HYPOTHESIS_CREATED",
+      "agent_name": "Hypothesis Agent",
+      "summary": "HYP-7C0BF8-01C: Sudden Increase in Application Requests / Retry Storm (alignment score 46/100, mode=DETERMINISTIC_FALLBACK).",
+      "evidence_refs": [
+        "EVD-003"
+      ],
+      "details": {
+        "contradictory": [],
+        "missing": [
+          "Ingress RPS baseline vs. peak comparison metrics."
+        ]
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.960942"
+    },
+    {
+      "trace_id": "TRC-FE2C2F84A6",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 6,
+      "stage_type": "HYPOTHESIS_REJECTED",
+      "agent_name": "Hypothesis Agent",
+      "summary": "HYP-7C0BF8-01B: Slow or Uncommitted Database Queries Holding Connections (alignment score 32/100, mode=DETERMINISTIC_FALLBACK).",
+      "evidence_refs": [
+        "EVD-001",
+        "EVD-002"
+      ],
+      "details": {
+        "contradictory": [
+          "EVD-006"
+        ],
+        "missing": [
+          "Full pg_stat_statements SQL text and lock wait graph."
+        ]
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.963858"
+    },
+    {
+      "trace_id": "TRC-0990FB2E87",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 7,
+      "stage_type": "CHALLENGER_FINDING",
+      "agent_name": "Challenger Agent",
+      "summary": "Evaluated HYP-7C0BF8-01 -> CHALLENGED: Leading hypothesis 'Database Connection Pool Exhaustion' is directly challenged by contradictory evidence (EVD-006). Alternative explanations remain plausible.",
+      "evidence_refs": [
+        "EVD-006"
+      ],
+      "details": {
+        "questions": [
+          "Does the reconstructed timeline actually rule out upstream causes before 'Database Connection Pool Exhaustion'?",
+          "Which collected evidence records could equally be explained by a downstream symptom rather than root cause?",
+          "What single additional artifact (rollback diff, query plan, or pcap) would falsify this leading hypothesis?"
+        ]
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.974349"
+    },
+    {
+      "trace_id": "TRC-D2B094F814",
+      "execution_id": "EXE-E2BC7C0BF8",
+      "step_order": 8,
+      "stage_type": "VERDICT_GENERATED",
+      "agent_name": "Forensic Verdict Agent",
+      "summary": "Final Verdict: PARTIALLY_SUPPORTED (leader=HYP-7C0BF8-01).",
+      "evidence_refs": [
+        "EVD-001",
+        "EVD-002",
+        "EVD-005",
+        "EVD-006",
+        "EVD-003"
+      ],
+      "details": {
+        "limitations": [
+          "Non-calibrated evidence-alignment score (not a statistical probability).",
+          "Does not yet pinpoint the exact client transaction causing idle-in-transaction sessions.",
+          "SHA-256 verification confirms byte consistency with stored digests, not independent upstream authenticity."
+        ]
+      },
+      "status": "COMPLETED",
+      "created_at": "2026-12-27T10:32:36.985244"
+    }
+  ]
+}

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.engines.evidence_engine import read_evidence_bytes
-from app.models.entities import Evidence, IntegrityCheck
+from app.models.entities import Evidence, EvidenceAccessHistory, IntegrityCheck
 from app.security.safety import (
     compute_sha256_bytes,
     record_audit_event,
@@ -71,6 +71,18 @@ def verify_single_evidence(
         details=details,
     )
     db.add(check_row)
+    db.add(
+        EvidenceAccessHistory(
+            evidence_id=evidence.evidence_id,
+            incident_id=evidence.incident_id,
+            actor=checked_by,
+            action=f"INTEGRITY_CHECK_{result}",
+            original_hash=expected,
+            current_hash=calculated,
+            details=details,
+            timestamp=now,
+        )
+    )
     db.commit()
     db.refresh(check_row)
 

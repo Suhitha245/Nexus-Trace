@@ -24,6 +24,12 @@ export const fetchChallenges = (incidentId) =>
 export const fetchVerdict = (incidentId) =>
   api.get(`/api/incidents/${incidentId}/verdict`).then((r) => r.data);
 
+export const fetchReasoningTrace = (incidentId) =>
+  api.get(`/api/incidents/${incidentId}/reasoning-trace`).then((r) => r.data);
+
+export const exportReasoningTraceUrl = (incidentId, format = 'json') =>
+  `${API_BASE_URL}/api/incidents/${incidentId}/reasoning-trace/export?format=${format}`;
+
 export const generateReport = (incidentId) =>
   api.post(`/api/incidents/${incidentId}/reports`).then((r) => r.data);
 
@@ -35,6 +41,15 @@ export const fetchReportDetail = (reportId) =>
 
 export const getReportDownloadUrl = (reportId) =>
   `${API_BASE_URL}/api/reports/${reportId}/download`;
+
+export const getApprovalPackageDownloadUrl = (reportId) =>
+  `${API_BASE_URL}/api/reports/${reportId}/approval-package`;
+
+export const fetchBenchmarkCategories = () =>
+  api.get('/api/benchmark/categories').then((r) => r.data);
+
+export const runBenchmarkSuite = () =>
+  api.post('/api/benchmark/run').then((r) => r.data);
 
 export const fetchAuditLogs = (params = {}) =>
   api.get('/api/audit-logs', { params }).then((r) => r.data);

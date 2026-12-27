@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import StatusBadge from '../common/StatusBadge';
 import { useApp } from '../../context/AppContext';
 import {
+  fetchEvidenceCustody,
   fetchEvidenceDetail,
   fetchEvidenceRaw,
   verifyEvidenceIntegrity,
@@ -22,12 +23,14 @@ export default function EvidenceDrawer({ evidence, onClose, onVerified }) {
   const navigate = useNavigate();
   const { backendConnected, addToast } = useApp();
   const [detail, setDetail] = useState(evidence);
+  const [custody, setCustody] = useState(null);
   const [rawContent, setRawContent] = useState(null);
   const [showRaw, setShowRaw] = useState(false);
   const [verifying, setVerifying] = useState(false);
 
   useEffect(() => {
     setDetail(evidence);
+    setCustody(null);
     setRawContent(null);
     setShowRaw(false);
     if (!evidence || !backendConnected) return;
@@ -35,9 +38,12 @@ export default function EvidenceDrawer({ evidence, onClose, onVerified }) {
     fetchEvidenceDetail(evidence.evidence_id)
       .then((res) => setDetail((prev) => ({ ...prev, ...res })))
       .catch(() => {});
+    fetchEvidenceCustody(evidence.evidence_id)
+      .then(setCustody)
+      .catch(() => {});
   }, [evidence, backendConnected]);
 
-  if (!evidence) return null;
+  if (!evidence || !detail) return null;
 
   const handleCopyHash = async () => {
     if (!detail?.sha256_hash) {
@@ -93,6 +99,7 @@ export default function EvidenceDrawer({ evidence, onClose, onVerified }) {
         res.result === 'VERIFIED' ? 'success' : 'error'
       );
       onVerified?.(detail.evidence_id, res);
+      fetchEvidenceCustody(detail.evidence_id).then(setCustody).catch(() => {});
     } catch (err) {
       addToast(err.message || 'Integrity verification failed.', 'error');
     } finally {
@@ -196,6 +203,24 @@ export default function EvidenceDrawer({ evidence, onClose, onVerified }) {
                   <span key={nodeId} className="badge badge-neutral mono">
                     {nodeId}
                   </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {custody && (
+            <div>
+              <div className="section-label">
+                Chain of Custody ({custody.access_history?.length || 0} recorded events)
+                {custody.version_changed && ' · VERSION CHANGED'}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {(custody.access_history || []).slice(-6).reverse().map((ev, i) => (
+                  <div key={i} className="hash-box" style={{ fontSize: 11.5, padding: '7px 10px' }}>
+                    <strong>{ev.action}</strong> by <span className="mono">{ev.actor}</span> ·{' '}
+                    {new Date(ev.timestamp).toLocaleString()}
+                    {ev.details && <div style={{ color: 'var(--text-secondary)' }}>{ev.details}</div>}
+                  </div>
                 ))}
               </div>
             </div>

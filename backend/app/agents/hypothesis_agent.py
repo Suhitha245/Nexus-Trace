@@ -48,7 +48,7 @@ def _deterministic_hypotheses(
         candidates.append(
             HypothesisItem(
                 hypothesis_id=f"HYP-{short_exec}-01",
-                title="PostgreSQL Connection Pool Exhaustion",
+                title="Database Connection Pool Exhaustion",
                 explanation=(
                     "Observations show saturated database connections and elevated acquire wait times "
                     "coinciding with downstream Payment/Gateway latency."
@@ -63,11 +63,47 @@ def _deterministic_hypotheses(
                     "Query execution plan / pg_stat_statements dump identifying lock-holding SQL.",
                     "Replica autoscaling telemetry during the incident window.",
                 ],
+                related_services=["PostgreSQL", "Payment Service", "API Gateway"],
+                assessment_status="LEADING" if not healthy_db_ids else "CHALLENGED",
                 support_score=78.0 if not healthy_db_ids else 48.0,
                 limitations=[
                     "Non-calibrated evidence-alignment score (not a statistical probability).",
                     "Does not yet pinpoint the exact client transaction causing idle-in-transaction sessions.",
                 ],
+            )
+        )
+        candidates.append(
+            HypothesisItem(
+                hypothesis_id=f"HYP-{short_exec}-01B",
+                title="Slow or Uncommitted Database Queries Holding Connections",
+                explanation=(
+                    "Idle-in-transaction or slow SQL sessions held pool slots open, starving incoming checkout requests."
+                ),
+                reasoning="Connection logs report idle-in-transaction sessions exceeding 120s.",
+                supporting_evidence=[i for i in pool_ids[:2]],
+                contradictory_evidence=healthy_db_ids,
+                missing_evidence=["Full pg_stat_statements SQL text and lock wait graph."],
+                related_services=["PostgreSQL", "Payment Service"],
+                assessment_status="COMPETING",
+                support_score=64.0 if not healthy_db_ids else 32.0,
+                limitations=["Non-calibrated alignment score; SQL query text not captured."],
+            )
+        )
+        candidates.append(
+            HypothesisItem(
+                hypothesis_id=f"HYP-{short_exec}-01C",
+                title="Sudden Increase in Application Requests / Retry Storm",
+                explanation=(
+                    "Client retries after initial upstream timeouts amplified concurrent connection demand."
+                ),
+                reasoning="Order Service logs show checkout retries queued alongside gateway 504 responses.",
+                supporting_evidence=gateway_ids[:2] or pool_ids[:1],
+                contradictory_evidence=[],
+                missing_evidence=["Ingress RPS baseline vs. peak comparison metrics."],
+                related_services=["API Gateway", "Order Service", "Payment Service"],
+                assessment_status="COMPETING",
+                support_score=46.0,
+                limitations=["Non-calibrated alignment score; ingress request volume counters missing."],
             )
         )
 
@@ -159,6 +195,11 @@ def _deterministic_hypotheses(
         )
 
     candidates.sort(key=lambda h: h.support_score, reverse=True)
+    for idx, cand in enumerate(candidates[:4]):
+        if idx == 0 and cand.assessment_status == "COMPETING":
+            cand.assessment_status = "LEADING"
+        elif idx > 0 and cand.assessment_status == "LEADING":
+            cand.assessment_status = "COMPETING"
     return candidates[:4]
 
 

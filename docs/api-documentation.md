@@ -73,3 +73,16 @@ Error responses follow a consistent shape:
 - `PATCH /api/copilot/conversations/{conversation_id}` – Renames conversation or updates bound incident.
 - `DELETE /api/copilot/conversations/{conversation_id}` – Deletes conversation and records an audit event.
 - `POST /api/copilot/feedback` – Persists `helpful` / `not_helpful` feedback for a Copilot response.
+
+### Authentication & Administration
+- `GET /api/auth/config`, `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`
+- `GET/POST /api/admin/users`, `PATCH /api/admin/users/{user_id}`, `POST /api/admin/users/{user_id}/reset-password`, `GET /api/admin/users/{user_id}/activity`, `GET /api/admin/login-audits`, `GET /api/admin/settings`
+
+### Reasoning Trace, Trust Passports, Replay, Blast Radius & Benchmarking
+- `GET /api/incidents/{incident_id}/reasoning-trace` & `/export?format=json|markdown`
+- `POST /api/incidents/{incident_id}/passports`, `GET /api/passports`, `GET /api/passports/{passport_id}`, `GET /api/passports/{passport_id}/download?format=json|pdf|manifest|trace|verification`, `POST /api/passports/verify`
+- `GET /api/evidence/{evidence_id}/custody`
+- `GET /api/incidents/{incident_id}/replay`
+- `GET /api/incidents/{incident_id}/blast-radius`
+- `GET /api/reports/{report_id}/approval-package`
+- `GET /api/benchmark/categories`, `POST /api/benchmark/run`

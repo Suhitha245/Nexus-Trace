@@ -1,12 +1,23 @@
 import React, { useState } from 'react';
-import { Bell, ChevronRight, Menu, Search } from 'lucide-react';
+import { Bell, ChevronRight, Menu, Search, LogOut, KeyRound, ChevronDown } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 
 export default function Topbar({ breadcrumbSection = 'Workspace', pageTitle = 'System Overview', onMenuClick }) {
-  const { setSearchOpen, notifications, markAllNotificationsRead, environmentMode } = useApp();
+  const navigate = useNavigate();
+  const { setSearchOpen, notifications, markAllNotificationsRead } = useApp();
+  const { user, signOut } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const initials = (user?.full_name || user?.username || 'IN')
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <header className="topbar">
@@ -84,12 +95,71 @@ export default function Topbar({ breadcrumbSection = 'Workspace', pageTitle = 'S
           )}
         </div>
 
-        <div className="avatar-btn" title={`Active role: Lead Investigator (${environmentMode})`}>
-          <span className="avatar-circle">IN</span>
-          <span className="avatar-meta">
-            <span className="avatar-name">Investigator</span>
-            <span className="avatar-role">Read-Only Analyst</span>
-          </span>
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            className="avatar-btn"
+            onClick={() => {
+              setProfileOpen((p) => !p);
+              setNotifOpen(false);
+            }}
+            aria-label="User profile menu"
+          >
+            <span className="avatar-circle">{initials}</span>
+            <span className="avatar-meta">
+              <span className="avatar-name">{user?.full_name || 'User'}</span>
+              <span className="avatar-role">{user?.role || 'Viewer'}</span>
+            </span>
+            <ChevronDown size={14} color="var(--text-secondary)" />
+          </button>
+
+          {profileOpen && (
+            <div
+              className="modal-card"
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: 44,
+                width: 240,
+                zIndex: 50,
+              }}
+            >
+              <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>{user?.full_name}</div>
+                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                  @{user?.username}
+                </div>
+                <div style={{ marginTop: 4 }}>
+                  <span className="badge badge-info">{user?.role}</span>
+                </div>
+              </div>
+              <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ justifyContent: 'flex-start' }}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    navigate('/profile');
+                  }}
+                >
+                  <KeyRound size={14} /> Change Password &amp; Profile
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ justifyContent: 'flex-start', color: 'var(--danger)' }}
+                  onClick={async () => {
+                    setProfileOpen(false);
+                    await signOut();
+                    navigate('/login');
+                  }}
+                >
+                  <LogOut size={14} /> Sign Out
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

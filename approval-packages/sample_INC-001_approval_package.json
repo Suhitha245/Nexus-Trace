@@ -1,0 +1,329 @@
+{
+  "package_type": "NEXUS-TRACE_FORENSIC_APPROVAL_PACKAGE",
+  "report_id": "RPT-F8C4B9C3",
+  "incident_id": "INC-001",
+  "investigator_identity": "admin_demo",
+  "generated_at": "2026-12-27T10:32:37.103177",
+  "report_pdf_sha256": "433973b5804fa75cbbff2a00872d3c953500a34dd59f42c9116f9c732916873a",
+  "incident": {
+    "incident_id": "INC-001",
+    "title": "Database Connection Pool Saturation",
+    "description": "Database connection exhaustion detected. Six simulated evidence records are available for forensic investigation.",
+    "severity": "HIGH",
+    "status": "RESOLVED",
+    "is_demo": true,
+    "detected_at": "2026-12-27T10:30:36.790248"
+  },
+  "executive_summary": "Forensic outcome: PARTIALLY_SUPPORTED. Leading explanation 'Database Connection Pool Exhaustion' (non-calibrated alignment score 48/100) was evaluated by the independent Challenger Agent with result CHALLENGED. Leading hypothesis 'Database Connection Pool Exhaustion' is directly challenged by contradictory evidence (EVD-006). Alternative explanations remain plausible.",
+  "evidence_manifest": [
+    {
+      "evidence_id": "EVD-001",
+      "title": "Database Connection Logs",
+      "source": "PostgreSQL",
+      "evidence_type": "log",
+      "event_timestamp": "2026-12-27T10:26:48.790248",
+      "sha256_hash": "63d3814ba0149fb4f2d0d17da816f4d7a068a2f30d961f9c8fd57624e30765dc",
+      "integrity_status": "VERIFIED",
+      "is_demo": true
+    },
+    {
+      "evidence_id": "EVD-002",
+      "title": "Connection Pool Metrics",
+      "source": "Database Monitor",
+      "evidence_type": "metric",
+      "event_timestamp": "2026-12-27T10:27:36.790248",
+      "sha256_hash": "c08e91840255570d0145c8c202563b5e58c8100881993c7416b231c2c3f49758",
+      "integrity_status": "VERIFIED",
+      "is_demo": true
+    },
+    {
+      "evidence_id": "EVD-003",
+      "title": "API Gateway Logs",
+      "source": "API Gateway",
+      "evidence_type": "log",
+      "event_timestamp": "2026-12-27T10:28:54.790248",
+      "sha256_hash": "e4a3de5c2a3dfa063a040a7422d44a46caff0c75d0721739da24a225c82a0493",
+      "integrity_status": "VERIFIED",
+      "is_demo": true
+    },
+    {
+      "evidence_id": "EVD-004",
+      "title": "Order Service Logs",
+      "source": "Order Service",
+      "evidence_type": "log",
+      "event_timestamp": "2026-12-27T10:29:18.790248",
+      "sha256_hash": "ec9c4687f9012942e28d7860b453c44fc4ef1779323461bb862441f16af4935f",
+      "integrity_status": "VERIFIED",
+      "is_demo": true
+    },
+    {
+      "evidence_id": "EVD-005",
+      "title": "Payment Service Metrics",
+      "source": "Payment Service",
+      "evidence_type": "metric",
+      "event_timestamp": "2026-12-27T10:29:51.790248",
+      "sha256_hash": "d24aeb3f8684f8229a6310523cec7cec0efe9d52fd3dccb7fe15e9893d4b07ba",
+      "integrity_status": "VERIFIED",
+      "is_demo": true
+    },
+    {
+      "evidence_id": "EVD-006",
+      "title": "Database Health Snapshot",
+      "source": "PostgreSQL",
+      "evidence_type": "snapshot",
+      "event_timestamp": "2026-12-27T10:30:36.790248",
+      "sha256_hash": "11eb53a3c54520853e235f5ea28e3aeefeecb236591ae62a8b012e8f5fd18280",
+      "integrity_status": "VERIFIED",
+      "is_demo": true
+    }
+  ],
+  "integrity_summary": {
+    "total": 6,
+    "verified": 6,
+    "pending": 0,
+    "mismatched": 0,
+    "error": 0
+  },
+  "timeline": [
+    {
+      "event_id": "EVT-INC-001-001",
+      "incident_id": "INC-001",
+      "evidence_id": "EVD-001",
+      "source": "PostgreSQL",
+      "event_category": "log",
+      "description": "Database Connection Logs captured from PostgreSQL.",
+      "timestamp": "2026-12-27T10:26:48.790248+00:00",
+      "timestamp_metadata": {
+        "original_timezone": "UTC",
+        "quality": "EXACT_SIMULATED",
+        "clock_skew_warning": false,
+        "is_demo": true,
+        "non_causal_note": "Temporal ordering does not independently prove causation."
+      }
+    },
+    {
+      "event_id": "EVT-INC-001-002",
+      "incident_id": "INC-001",
+      "evidence_id": "EVD-002",
+      "source": "Database Monitor",
+      "event_category": "metric",
+      "description": "Connection Pool Metrics captured from Database Monitor.",
+      "timestamp": "2026-12-27T10:27:36.790248+00:00",
+      "timestamp_metadata": {
+        "original_timezone": "UTC",
+        "quality": "EXACT_SIMULATED",
+        "clock_skew_warning": false,
+        "is_demo": true,
+        "non_causal_note": "Temporal ordering does not independently prove causation."
+      }
+    },
+    {
+      "event_id": "EVT-INC-001-003",
+      "incident_id": "INC-001",
+      "evidence_id": "EVD-003",
+      "source": "API Gateway",
+      "event_category": "log",
+      "description": "API Gateway Logs captured from API Gateway.",
+      "timestamp": "2026-12-27T10:28:54.790248+00:00",
+      "timestamp_metadata": {
+        "original_timezone": "UTC",
+        "quality": "EXACT_SIMULATED",
+        "clock_skew_warning": false,
+        "is_demo": true,
+        "non_causal_note": "Temporal ordering does not independently prove causation."
+      }
+    },
+    {
+      "event_id": "EVT-INC-001-004",
+      "incident_id": "INC-001",
+      "evidence_id": "EVD-004",
+      "source": "Order Service",
+      "event_category": "log",
+      "description": "Order Service Logs captured from Order Service.",
+      "timestamp": "2026-12-27T10:29:18.790248+00:00",
+      "timestamp_metadata": {
+        "original_timezone": "UTC",
+        "quality": "EXACT_SIMULATED",
+        "clock_skew_warning": false,
+        "is_demo": true,
+        "non_causal_note": "Temporal ordering does not independently prove causation."
+      }
+    },
+    {
+      "event_id": "EVT-INC-001-005",
+      "incident_id": "INC-001",
+      "evidence_id": "EVD-005",
+      "source": "Payment Service",
+      "event_category": "metric",
+      "description": "Payment Service Metrics captured from Payment Service.",
+      "timestamp": "2026-12-27T10:29:51.790248+00:00",
+      "timestamp_metadata": {
+        "original_timezone": "UTC",
+        "quality": "EXACT_SIMULATED",
+        "clock_skew_warning": false,
+        "is_demo": true,
+        "non_causal_note": "Temporal ordering does not independently prove causation."
+      }
+    },
+    {
+      "event_id": "EVT-INC-001-006",
+      "incident_id": "INC-001",
+      "evidence_id": "EVD-006",
+      "source": "PostgreSQL",
+      "event_category": "snapshot",
+      "description": "Database Health Snapshot captured from PostgreSQL.",
+      "timestamp": "2026-12-27T10:30:36.790248+00:00",
+      "timestamp_metadata": {
+        "original_timezone": "UTC",
+        "quality": "EXACT_SIMULATED",
+        "clock_skew_warning": false,
+        "is_demo": true,
+        "non_causal_note": "Temporal ordering does not independently prove causation."
+      }
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "HYP-7C0BF8-01",
+      "title": "Database Connection Pool Exhaustion",
+      "explanation": "Observations show saturated database connections and elevated acquire wait times coinciding with downstream Payment/Gateway latency.",
+      "support_score": 48.0,
+      "supporting_evidence": [
+        "EVD-001",
+        "EVD-002",
+        "EVD-005",
+        "EVD-006",
+        "EVD-003"
+      ],
+      "contradictory_evidence": [
+        "EVD-006"
+      ],
+      "missing_evidence": [
+        "Query execution plan / pg_stat_statements dump identifying lock-holding SQL.",
+        "Replica autoscaling telemetry during the incident window."
+      ],
+      "limitations": [
+        "Non-calibrated evidence-alignment score (not a statistical probability).",
+        "Does not yet pinpoint the exact client transaction causing idle-in-transaction sessions."
+      ]
+    },
+    {
+      "hypothesis_id": "HYP-7C0BF8-01C",
+      "title": "Sudden Increase in Application Requests / Retry Storm",
+      "explanation": "Client retries after initial upstream timeouts amplified concurrent connection demand.",
+      "support_score": 46.0,
+      "supporting_evidence": [
+        "EVD-003"
+      ],
+      "contradictory_evidence": [],
+      "missing_evidence": [
+        "Ingress RPS baseline vs. peak comparison metrics."
+      ],
+      "limitations": [
+        "Non-calibrated alignment score; ingress request volume counters missing."
+      ]
+    },
+    {
+      "hypothesis_id": "HYP-7C0BF8-01B",
+      "title": "Slow or Uncommitted Database Queries Holding Connections",
+      "explanation": "Idle-in-transaction or slow SQL sessions held pool slots open, starving incoming checkout requests.",
+      "support_score": 32.0,
+      "supporting_evidence": [
+        "EVD-001",
+        "EVD-002"
+      ],
+      "contradictory_evidence": [
+        "EVD-006"
+      ],
+      "missing_evidence": [
+        "Full pg_stat_statements SQL text and lock wait graph."
+      ],
+      "limitations": [
+        "Non-calibrated alignment score; SQL query text not captured."
+      ]
+    }
+  ],
+  "challenges": [
+    {
+      "hypothesis_id": "HYP-7C0BF8-01",
+      "challenger_result": "CHALLENGED",
+      "challenge_questions": [
+        "Does the reconstructed timeline actually rule out upstream causes before 'Database Connection Pool Exhaustion'?",
+        "Which collected evidence records could equally be explained by a downstream symptom rather than root cause?",
+        "What single additional artifact (rollback diff, query plan, or pcap) would falsify this leading hypothesis?"
+      ],
+      "contradictory_evidence": [
+        "EVD-006"
+      ],
+      "missing_evidence": [
+        "Query execution plan / pg_stat_statements dump identifying lock-holding SQL.",
+        "Replica autoscaling telemetry during the incident window."
+      ],
+      "alternative_explanations": [
+        "Sudden Increase in Application Requests / Retry Storm",
+        "Slow or Uncommitted Database Queries Holding Connections"
+      ],
+      "findings": "Leading hypothesis 'Database Connection Pool Exhaustion' is directly challenged by contradictory evidence (EVD-006). Alternative explanations remain plausible."
+    }
+  ],
+  "verdict": {
+    "outcome": "PARTIALLY_SUPPORTED",
+    "leading_hypothesis_id": "HYP-7C0BF8-01",
+    "summary": "Forensic outcome: PARTIALLY_SUPPORTED. Leading explanation 'Database Connection Pool Exhaustion' (non-calibrated alignment score 48/100) was evaluated by the independent Challenger Agent with result CHALLENGED. Leading hypothesis 'Database Connection Pool Exhaustion' is directly challenged by contradictory evidence (EVD-006). Alternative explanations remain plausible.",
+    "supporting_evidence": [
+      "EVD-001",
+      "EVD-002",
+      "EVD-005",
+      "EVD-006",
+      "EVD-003"
+    ],
+    "contradictory_evidence": [
+      "EVD-006"
+    ],
+    "missing_evidence": [
+      "Query execution plan / pg_stat_statements dump identifying lock-holding SQL.",
+      "Replica autoscaling telemetry during the incident window."
+    ],
+    "support_score": 48.0,
+    "limitations": [
+      "Non-calibrated evidence-alignment score (not a statistical probability).",
+      "Does not yet pinpoint the exact client transaction causing idle-in-transaction sessions.",
+      "SHA-256 verification confirms byte consistency with stored digests, not independent upstream authenticity."
+    ],
+    "recommendations": [
+      "Collect missing artifact: Query execution plan / pg_stat_statements dump identifying lock-holding SQL.",
+      "Collect missing artifact: Replica autoscaling telemetry during the incident window.",
+      "Review competing hypotheses and verify findings with service owners before making infrastructure changes.",
+      "Keep read-only forensic posture; do not automate production remediation from AI output."
+    ]
+  },
+  "passport_verification_reference": {
+    "passport_id": "PSP-2DAA8543EF",
+    "manifest_sha256": "c3b5da9aa0c57fc9afea4c7a728715b58b9f6dacb32d95cfda9547e052cd3f42",
+    "signed": false,
+    "created_at": "2026-12-27T10:32:37.014826"
+  },
+  "audit_trail": [
+    {
+      "action": "COMPLETE_INVESTIGATION",
+      "actor": "langgraph-orchestrator",
+      "target_id": "INC-001",
+      "timestamp": "2026-12-27T10:32:36.996228",
+      "result": "SUCCESS"
+    },
+    {
+      "action": "START_INVESTIGATION",
+      "actor": "admin_demo",
+      "target_id": "INC-001",
+      "timestamp": "2026-12-27T10:32:36.827264",
+      "result": "SUCCESS"
+    },
+    {
+      "action": "TRIGGER_DEMO_SCENARIO",
+      "actor": "admin_demo",
+      "target_id": "INC-001",
+      "timestamp": "2026-12-27T10:32:36.808108",
+      "result": "SUCCESS"
+    }
+  ]
+}

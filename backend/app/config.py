@@ -23,6 +23,28 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     investigator_api_key: str = ""
 
+    # Authentication & Session Security
+    session_secret_key: str = "dev-only-change-before-production-nexus-trace"
+    session_cookie_name: str = "nexus_session"
+    session_ttl_hours: int = 24
+    remember_me_ttl_days: int = 7
+    login_rate_limit_attempts: int = 5
+    login_rate_limit_window_seconds: int = 300
+
+    # Email Delivery (optional; never falsely claim reset email sent when empty)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_from: str = ""
+
+    # Optional Passport Signing Key (manage outside source repo via env)
+    passport_signing_key: str = ""
+    passport_key_id: str = "nexus-trace-hmac-v1"
+
+    # Development-only demo seed passwords (only seeded when app_env == "development" and demo_mode == True)
+    demo_investigator_password: str = "NexusDemo@2026"
+    demo_admin_password: str = "NexusAdmin@2026"
+    demo_viewer_password: str = "NexusViewer@2026"
+
     database_url: str = f"sqlite:///{(BACKEND_ROOT / 'data' / 'nexus_trace.db').as_posix()}"
 
     evidence_storage_dir: str = str(BACKEND_ROOT / "data" / "evidence_store")
@@ -60,6 +82,14 @@ class Settings(BaseSettings):
     @property
     def gemini_configured(self) -> bool:
         return bool(self.gemini_api_key and self.gemini_api_key.strip())
+
+    @property
+    def is_dev_demo(self) -> bool:
+        return self.demo_mode and self.app_env.lower() == "development"
+
+    @property
+    def email_delivery_configured(self) -> bool:
+        return bool(self.smtp_host and self.smtp_host.strip() and self.smtp_from and self.smtp_from.strip())
 
 
 @lru_cache(maxsize=1)

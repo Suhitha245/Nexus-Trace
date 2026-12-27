@@ -3,14 +3,15 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import get_current_user, require_role
 from app.database.session import get_db
 from app.engines.evidence_engine import format_evidence_preview, read_evidence_bytes
 from app.engines.integrity_engine import verify_single_evidence
-from app.models.entities import Evidence, GraphNode, TimelineEvent
+from app.models.entities import Evidence, EvidenceAccessHistory, GraphNode, IntegrityCheck, TimelineEvent, User
 from app.schemas.common import EvidenceOut, PaginatedResponse
 from app.security.safety import record_audit_event
 
-router = APIRouter(tags=["Evidence"])
+router = APIRouter(tags=["Evidence"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("/evidence", response_model=PaginatedResponse[EvidenceOut])
@@ -88,6 +89,18 @@ def get_evidence_detail(evidence_id: str, db: Session = Depends(get_db)):
         result="SUCCESS",
         metadata={"incident_id": ev.incident_id},
     )
+    db.add(
+        EvidenceAccessHistory(
+            evidence_id=ev.evidence_id,
+            incident_id=ev.incident_id,
+            actor="investigator",
+            action="VIEW_EVIDENCE",
+            original_hash=ev.sha256_hash,
+            current_hash=ev.sha256_hash,
+            details="Evidence metadata and preview inspected.",
+        )
+    )
+    db.commit()
 
     payload = EvidenceOut.model_validate(ev).model_dump()
     payload["content_preview"] = preview
@@ -133,9 +146,71 @@ def get_evidence_raw(evidence_id: str, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/evidence/{evidence_id}/verify")
-def verify_evidence(evidence_id: str, db: Session = Depends(get_db)):
+@router.get("/evidence/{evidence_id}/custody")
+def get_evidence_custody(evidence_id: str, db: Session = Depends(get_db)):
     ev = db.scalar(select(Evidence).where(Evidence.evidence_id == evidence_id))
     if not ev:
         raise HTTPException(status_code=404, detail=f"Evidence {evidence_id} not found.")
-    return verify_single_evidence(db, ev, checked_by="investigator")
+
+    checks = list(
+        db.scalars(
+            select(IntegrityCheck)
+            .where(IntegrityCheck.evidence_id == evidence_id)
+            .order_by(IntegrityCheck.checked_at.asc())
+        )
+    )
+    access_rows = list(
+        db.scalars(
+            select(EvidenceAccessHistory)
+            .where(EvidenceAccessHistory.evidence_id == evidence_id)
+            .order_by(EvidenceAccessHistory.timestamp.asc())
+        )
+    )
+    latest_hash = checks[-1].calculated_hash if checks else None
+    version_changed = bool(latest_hash and latest_hash.lower() != ev.sha256_hash.lower())
+
+    return {
+        "evidence_id": ev.evidence_id,
+        "incident_id": ev.incident_id,
+        "source": ev.source,
+        "collected_at": ev.collected_at.isoformat(),
+        "collector_id": ev.collector_id,
+        "original_hash": ev.sha256_hash,
+        "current_hash": latest_hash,
+        "integrity_status": ev.integrity_status,
+        "version_changed": version_changed,
+        "verification_history": [
+            {
+                "result": c.result,
+                "expected_hash": c.expected_hash,
+                "calculated_hash": c.calculated_hash,
+                "checked_at": c.checked_at.isoformat(),
+                "checked_by": c.checked_by,
+                "details": c.details,
+            }
+            for c in checks
+        ],
+        "access_history": [
+            {
+                "actor": a.actor,
+                "action": a.action,
+                "original_hash": a.original_hash,
+                "current_hash": a.current_hash,
+                "details": a.details,
+                "timestamp": a.timestamp.isoformat(),
+            }
+            for a in access_rows
+        ],
+    }
+
+
+@router.post("/evidence/{evidence_id}/verify")
+def verify_evidence(
+    evidence_id: str,
+    user: User = Depends(require_role("Investigator", "Administrator")),
+    db: Session = Depends(get_db),
+):
+    ev = db.scalar(select(Evidence).where(Evidence.evidence_id == evidence_id))
+    if not ev:
+        raise HTTPException(status_code=404, detail=f"Evidence {evidence_id} not found.")
+    return verify_single_evidence(db, ev, checked_by=user.username)

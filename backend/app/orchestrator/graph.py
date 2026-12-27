@@ -5,7 +5,14 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from langgraph.graph import END, START, StateGraph
+try:
+    from langgraph.graph import END, START, StateGraph
+    LANGGRAPH_AVAILABLE = True
+except (ImportError, OSError):
+    END = "__end__"
+    START = "__start__"
+    StateGraph = None
+    LANGGRAPH_AVAILABLE = False
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -23,6 +30,7 @@ from app.models.entities import (
     Challenge,
     Hypothesis,
     Incident,
+    ReasoningTraceEvent,
     Verdict,
 )
 from app.orchestrator.state import InvestigationState
@@ -139,12 +147,38 @@ def run_investigation_workflow(
         "is_demo": incident_row.is_demo,
     }
 
+    def _record_trace(
+        step_order: int,
+        stage_type: str,
+        agent_name: str,
+        summary: str,
+        evidence_refs: list[str] | None = None,
+        details: dict[str, Any] | None = None,
+        status: str = "COMPLETED",
+    ) -> None:
+        db.add(
+            ReasoningTraceEvent(
+                trace_id=f"TRC-{uuid.uuid4().hex[:10].upper()}",
+                execution_id=exec_id,
+                incident_id=incident_id,
+                step_order=step_order,
+                stage_type=stage_type,
+                agent_name=agent_name,
+                summary=summary,
+                evidence_refs=evidence_refs or [],
+                details_json=details or {},
+                status=status,
+            )
+        )
+        db.commit()
+
     def sentinel_node(state: InvestigationState) -> dict:
         out, _status, _mode, _ms = _track_agent(
             db, exec_id, "Sentinel Agent",
             {"incident_id": incident_id},
             lambda: (lambda res, m: ({"anomaly_count": res["anomaly_count"], "detection_status": res["detection_status"]}, m, res))(*run_sentinel_agent(db, state["incident"])),
         )
+        _record_trace(1, "AGENT_EXECUTION", "Sentinel Agent", f"Detected {out['anomaly_count']} anomaly indicator(s) [{out['detection_status']}].", details={"findings": out["findings"]})
         return {"sentinel_findings": out["findings"]}
 
     def collector_node(state: InvestigationState) -> dict:
@@ -153,6 +187,8 @@ def run_investigation_workflow(
             {"incident_id": incident_id},
             lambda: (lambda items_l, summ, m: (summ, m, items_l))(*run_evidence_collector_agent(db, incident_id)),
         )
+        ev_ids = [i["evidence_id"] for i in items]
+        _record_trace(2, "EVIDENCE_EXAMINED", "Evidence Collector Agent", f"Collected {len(items)} read-only evidence record(s).", evidence_refs=ev_ids, details={"tool": "read_only_evidence_connector"})
         return {"evidence": items}
 
     def integrity_node(state: InvestigationState) -> dict:
@@ -162,6 +198,7 @@ def run_investigation_workflow(
             lambda: (lambda res, summ, m: (summ, m, (res, summ)))(*run_integrity_agent(db, incident_id)),
         )
         results, summary = data
+        _record_trace(3, "TOOL_CALL", "Integrity Agent", f"SHA-256 verification: {summary['verified']} VERIFIED, {summary['mismatched']} MISMATCH, {summary['error']} ERROR.", evidence_refs=[r["evidence_id"] for r in results], details=summary)
         return {"integrity_results": results, "integrity_summary": summary}
 
     def timeline_node(state: InvestigationState) -> dict:
@@ -170,6 +207,7 @@ def run_investigation_workflow(
             {"evidence_count": len(state.get("evidence", []))},
             lambda: (lambda res, m: ({"placed_events": len(res["events"]), "missing_timestamps": len(res["missing_timestamp_events"])}, m, res))(*run_timeline_agent(db, incident_id)),
         )
+        _record_trace(4, "AGENT_EXECUTION", "Timeline Agent", f"Normalized {len(tl['events'])} UTC event(s); isolated {len(tl['missing_timestamp_events'])} missing-timestamp record(s).", details={"clock_skew_count": tl.get("clock_skew_count", 0)})
         return {"timeline": tl["events"], "missing_timestamp_events": tl["missing_timestamp_events"]}
 
     def relationship_node(state: InvestigationState) -> dict:
@@ -178,10 +216,11 @@ def run_investigation_workflow(
             {"timeline_events": len(state.get("timeline", []))},
             lambda: (lambda res, m: (res["summary"], m, res))(*run_relationship_agent(db, incident_id)),
         )
+        _record_trace(5, "TOOL_CALL", "Relationship Agent", f"Built NetworkX graph ({graph['summary']['node_count']} nodes, {graph['summary']['edge_count']} edges).", details=graph["summary"])
         return {"relationship_graph": graph}
 
     def hypothesis_node(state: InvestigationState) -> dict:
-        hyps, _status, _mode, _ms = _track_agent(
+        hyps, _status, mode, _ms = _track_agent(
             db, exec_id, "Hypothesis Agent",
             {"evidence_count": len(state.get("evidence", [])), "integrity_summary": state.get("integrity_summary", {})},
             lambda: (lambda res, m: ({"hypothesis_count": len(res), "ids": [h["hypothesis_id"] for h in res]}, m, res))(
@@ -201,7 +240,7 @@ def run_investigation_workflow(
         db.execute(delete(Verdict).where(Verdict.incident_id == incident_id))
         db.execute(delete(Hypothesis).where(Hypothesis.incident_id == incident_id))
         db.flush()
-        for h in hyps:
+        for idx, h in enumerate(hyps):
             db.add(
                 Hypothesis(
                     hypothesis_id=h["hypothesis_id"],
@@ -216,6 +255,14 @@ def run_investigation_workflow(
                     support_score=h.get("support_score", 0.0),
                     limitations=h.get("limitations", []),
                 )
+            )
+            _record_trace(
+                6,
+                "HYPOTHESIS_CREATED" if idx == 0 or h.get("support_score", 0) >= 40 else "HYPOTHESIS_REJECTED",
+                "Hypothesis Agent",
+                f"{h['hypothesis_id']}: {h['title']} (alignment score {h.get('support_score', 0):.0f}/100, mode={mode}).",
+                evidence_refs=h.get("supporting_evidence", []),
+                details={"contradictory": h.get("contradictory_evidence", []), "missing": h.get("missing_evidence", [])},
             )
         db.commit()
         return {"hypotheses": hyps}
@@ -252,6 +299,7 @@ def run_investigation_workflow(
             )
         )
         db.commit()
+        _record_trace(7, "CHALLENGER_FINDING", "Challenger Agent", f"Evaluated {chal['hypothesis_id']} -> {chal['challenger_result']}: {chal.get('findings', '')}", evidence_refs=chal.get("contradictory_evidence", []), details={"questions": chal.get("challenge_questions", [])})
         return {"challenges": [chal]}
 
     def verdict_node(state: InvestigationState) -> dict:
@@ -284,43 +332,56 @@ def run_investigation_workflow(
                 recommendations=verdict.get("recommendations", []),
             )
         )
-        # Update incident status transparently
         incident_row.status = "INCONCLUSIVE" if verdict["outcome"] == "INCONCLUSIVE" else "RESOLVED"
         db.commit()
+        _record_trace(8, "VERDICT_GENERATED", "Forensic Verdict Agent", f"Final Verdict: {verdict['outcome']} (leader={verdict.get('leading_hypothesis_id')}).", evidence_refs=verdict.get("supporting_evidence", []), details={"limitations": verdict.get("limitations", [])})
 
-        # Enrich NetworkX graph now that Hypothesis nodes & SUPPORTS/CONTRADICTS edges exist
         updated_graph = rebuild_incident_graph(db, incident_id)
         return {"verdict": verdict, "relationship_graph": updated_graph}
 
-    builder = StateGraph(InvestigationState)
-    builder.add_node("sentinel", sentinel_node)
-    builder.add_node("collector", collector_node)
-    builder.add_node("integrity", integrity_node)
-    builder.add_node("timeline", timeline_node)
-    builder.add_node("relationship", relationship_node)
-    builder.add_node("hypothesis", hypothesis_node)
-    builder.add_node("challenger", challenger_node)
-    builder.add_node("verdict", verdict_node)
+    initial_state: InvestigationState = {
+        "execution_id": exec_id,
+        "incident_id": incident_id,
+        "incident": incident_dict,
+        "errors": [],
+    }
 
-    builder.add_edge(START, "sentinel")
-    builder.add_edge("sentinel", "collector")
-    builder.add_edge("collector", "integrity")
-    builder.add_edge("integrity", "timeline")
-    builder.add_edge("timeline", "relationship")
-    builder.add_edge("relationship", "hypothesis")
-    builder.add_edge("hypothesis", "challenger")
-    builder.add_edge("challenger", "verdict")
-    builder.add_edge("verdict", END)
+    if LANGGRAPH_AVAILABLE and StateGraph is not None:
+        builder = StateGraph(InvestigationState)
+        builder.add_node("sentinel", sentinel_node)
+        builder.add_node("collector", collector_node)
+        builder.add_node("integrity", integrity_node)
+        builder.add_node("timeline", timeline_node)
+        builder.add_node("relationship", relationship_node)
+        builder.add_node("hypothesis", hypothesis_node)
+        builder.add_node("challenger", challenger_node)
+        builder.add_node("verdict", verdict_node)
 
-    graph = builder.compile()
-    final_state = graph.invoke(
-        {
-            "execution_id": exec_id,
-            "incident_id": incident_id,
-            "incident": incident_dict,
-            "errors": [],
-        }
-    )
+        builder.add_edge(START, "sentinel")
+        builder.add_edge("sentinel", "collector")
+        builder.add_edge("collector", "integrity")
+        builder.add_edge("integrity", "timeline")
+        builder.add_edge("timeline", "relationship")
+        builder.add_edge("relationship", "hypothesis")
+        builder.add_edge("hypothesis", "challenger")
+        builder.add_edge("challenger", "verdict")
+        builder.add_edge("verdict", END)
+
+        graph = builder.compile()
+        final_state = graph.invoke(initial_state)
+    else:
+        final_state = dict(initial_state)
+        for node_fn in (
+            sentinel_node,
+            collector_node,
+            integrity_node,
+            timeline_node,
+            relationship_node,
+            hypothesis_node,
+            challenger_node,
+            verdict_node,
+        ):
+            final_state.update(node_fn(final_state))
 
     record_audit_event(
         db,

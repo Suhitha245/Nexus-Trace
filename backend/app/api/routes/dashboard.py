@@ -2,12 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import get_current_user
 from app.config import get_settings
 from app.database.session import get_db
-from app.models.entities import AgentExecution, Evidence, Incident, Service
+from app.models.entities import AgentExecution, Evidence, Incident, Service, User
 from app.schemas.common import IncidentOut, PaginatedResponse, ServiceOut
 
-router = APIRouter(tags=["Dashboard & Infrastructure"])
+router = APIRouter(tags=["Dashboard & Infrastructure"], dependencies=[Depends(get_current_user)])
 
 AGENT_CATALOG = [
     (1, "Sentinel Agent", "Detects unusual latency, errors, and resource saturation"),

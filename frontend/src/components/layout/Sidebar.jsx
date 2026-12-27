@@ -7,29 +7,63 @@ import {
   Clock,
   GitBranch,
   BrainCircuit,
+  PlayCircle,
+  Radar,
+  BarChart3,
   FileText,
+  Award,
+  CheckSquare,
   MessageCircle,
   ShieldCheck,
+  Users,
+  Settings as SettingsIcon,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 
-const WORKSPACE_ITEMS = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/evidence', label: 'Evidence Explorer', icon: FileSearch },
-  { to: '/timeline', label: 'Incident Timeline', icon: Clock },
-  { to: '/graph', label: 'Relationship Graph', icon: GitBranch },
-  { to: '/investigation', label: 'Investigation Room', icon: BrainCircuit },
-  { to: '/copilot', label: 'AI Copilot', icon: MessageCircle },
-  { to: '/reports', label: 'Forensic Reports', icon: FileText },
-];
-
-const SYSTEM_ITEMS = [
-  { to: '/security', label: 'Security & Audit', icon: ShieldCheck },
+const SECTIONS = [
+  {
+    label: 'MAIN',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true, roles: ['Administrator', 'Investigator', 'Viewer'] },
+      { to: '/evidence', label: 'Evidence Explorer', icon: FileSearch, roles: ['Administrator', 'Investigator', 'Viewer'] },
+      { to: '/timeline', label: 'Incident Timeline', icon: Clock, roles: ['Administrator', 'Investigator', 'Viewer'] },
+      { to: '/graph', label: 'Relationship Graph', icon: GitBranch, roles: ['Administrator', 'Investigator', 'Viewer'] },
+    ],
+  },
+  {
+    label: 'INVESTIGATION',
+    items: [
+      { to: '/investigation', label: 'Investigation Room', icon: BrainCircuit, roles: ['Administrator', 'Investigator', 'Viewer'] },
+      { to: '/copilot', label: 'AI Copilot', icon: MessageCircle, roles: ['Administrator', 'Investigator'] },
+      { to: '/replay', label: 'Incident Replay', icon: PlayCircle, roles: ['Administrator', 'Investigator', 'Viewer'] },
+      { to: '/blast-radius', label: 'Blast Radius', icon: Radar, roles: ['Administrator', 'Investigator', 'Viewer'] },
+      { to: '/benchmarking', label: 'Benchmarking', icon: BarChart3, roles: ['Administrator', 'Investigator'] },
+    ],
+  },
+  {
+    label: 'REPORTING',
+    items: [
+      { to: '/reports', label: 'Forensic Reports', icon: FileText, roles: ['Administrator', 'Investigator', 'Viewer'] },
+      { to: '/passports', label: 'Trust Passports', icon: Award, roles: ['Administrator', 'Investigator', 'Viewer'] },
+      { to: '/passports/verify', label: 'Passport Verification', icon: CheckSquare, roles: ['Administrator', 'Investigator', 'Viewer'] },
+    ],
+  },
+  {
+    label: 'ADMINISTRATION',
+    items: [
+      { to: '/admin/users', label: 'User Management', icon: Users, roles: ['Administrator'] },
+      { to: '/security', label: 'Security & Audit', icon: ShieldCheck, roles: ['Administrator'] },
+      { to: '/settings', label: 'Settings', icon: SettingsIcon, roles: ['Administrator'] },
+    ],
+  },
 ];
 
 export default function Sidebar({ open, onClose }) {
   const { backendConnected, environmentMode } = useApp();
+  const { user } = useAuth();
+  const role = user?.role || 'Viewer';
 
   return (
     <>
@@ -56,40 +90,29 @@ export default function Sidebar({ open, onClose }) {
         </div>
 
         <nav className="sidebar-nav">
-          <div>
-            <div className="nav-section-label">Workspace</div>
-            <div className="nav-list">
-              {WORKSPACE_ITEMS.map(({ to, label, icon: Icon, end }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  onClick={onClose}
-                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                >
-                  <Icon size={17} />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div className="nav-section-label">System</div>
-            <div className="nav-list">
-              {SYSTEM_ITEMS.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  onClick={onClose}
-                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                >
-                  <Icon size={17} />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </div>
-          </div>
+          {SECTIONS.map((sec) => {
+            const visible = sec.items.filter((i) => i.roles.includes(role));
+            if (visible.length === 0) return null;
+            return (
+              <div key={sec.label}>
+                <div className="nav-section-label">{sec.label}</div>
+                <div className="nav-list">
+                  {visible.map(({ to, label, icon: Icon, end }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      end={end}
+                      onClick={onClose}
+                      className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                    >
+                      <Icon size={17} />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </nav>
 
         <div className="sidebar-footer">

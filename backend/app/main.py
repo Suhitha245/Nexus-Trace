@@ -9,19 +9,22 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.routes import analysis, copilot, dashboard, evidence, investigation, reports, security, simulator
+from app.api.routes import admin, analysis, auth, benchmark, copilot, dashboard, evidence, investigation, passports, reports, security, simulator
 from app.config import get_settings
 from app.database.session import SessionLocal, engine, get_db, init_db
 from app.schemas.common import HealthResponse
+from app.security.auth import seed_demo_users
 from app.simulator.scenarios import seed_baseline_if_empty
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db(engine)
-    if get_settings().demo_mode:
-        with SessionLocal() as db:
+    with SessionLocal() as db:
+        if get_settings().demo_mode:
             seed_baseline_if_empty(db)
+        if get_settings().is_dev_demo:
+            seed_demo_users(db)
     yield
 
 
@@ -42,7 +45,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -103,11 +106,15 @@ def health_check(db: Session = Depends(get_db)):
     )
 
 
+app.include_router(auth.router, prefix=settings.api_prefix)
+app.include_router(admin.router, prefix=settings.api_prefix)
 app.include_router(dashboard.router, prefix=settings.api_prefix)
 app.include_router(evidence.router, prefix=settings.api_prefix)
 app.include_router(analysis.router, prefix=settings.api_prefix)
 app.include_router(investigation.router, prefix=settings.api_prefix)
 app.include_router(reports.router, prefix=settings.api_prefix)
+app.include_router(passports.router, prefix=settings.api_prefix)
+app.include_router(benchmark.router, prefix=settings.api_prefix)
 app.include_router(copilot.router, prefix=settings.api_prefix)
 app.include_router(security.router, prefix=settings.api_prefix)
 app.include_router(simulator.router, prefix=settings.api_prefix)

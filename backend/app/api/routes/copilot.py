@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import require_role
 from app.database.session import get_db
 from app.engines.copilot_engine import SUGGESTION_CARDS, answer_copilot_question
 from app.models.entities import (
@@ -16,10 +17,15 @@ from app.models.entities import (
     CopilotFeedback,
     CopilotMessage,
     Incident,
+    User,
 )
 from app.security.safety import record_audit_event
 
-router = APIRouter(prefix="/copilot", tags=["NEXUS Copilot"])
+router = APIRouter(
+    prefix="/copilot",
+    tags=["NEXUS Copilot"],
+    dependencies=[Depends(require_role("Investigator", "Administrator"))],
+)
 
 MAX_ATTACHMENT_BYTES = 256 * 1024  # 256 KB safe limit
 ALLOWED_ATTACHMENT_EXTS = {".log", ".txt", ".json", ".csv"}

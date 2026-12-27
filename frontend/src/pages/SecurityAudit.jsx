@@ -3,6 +3,7 @@ import { ShieldCheck, Lock, Activity, AlertTriangle, Info } from 'lucide-react';
 import StatusBadge from '../components/common/StatusBadge';
 import { EmptyState, LoadingState } from '../components/common/States';
 import { fetchAuditLogs, fetchSecurityStatus } from '../services/investigationService';
+import { fetchLoginAudits } from '../services/adminService';
 import { fetchIntegrityHistory } from '../services/evidenceService';
 import { useApp } from '../context/AppContext';
 
@@ -10,6 +11,7 @@ export default function SecurityAudit() {
   const { backendConnected } = useApp();
   const [status, setStatus] = useState(null);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [loginAudits, setLoginAudits] = useState([]);
   const [integrityHistory, setIntegrityHistory] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -20,14 +22,18 @@ export default function SecurityAudit() {
       fetchSecurityStatus(),
       fetchAuditLogs({ page: 1, page_size: 50 }),
       fetchIntegrityHistory({ page: 1, page_size: 50 }),
+      fetchLoginAudits({ page: 1, page_size: 30 }),
     ])
-      .then(([secRes, auditRes, intRes]) => {
+      .then(([secRes, auditRes, intRes, loginRes]) => {
         if (secRes.status === 'fulfilled') setStatus(secRes.value);
         if (auditRes.status === 'fulfilled') {
           setAuditLogs(Array.isArray(auditRes.value) ? auditRes.value : auditRes.value.items || []);
         }
         if (intRes.status === 'fulfilled') {
           setIntegrityHistory(Array.isArray(intRes.value) ? intRes.value : intRes.value.items || []);
+        }
+        if (loginRes.status === 'fulfilled') {
+          setLoginAudits(loginRes.value.items || []);
         }
       })
       .finally(() => setLoading(false));
@@ -173,6 +179,51 @@ export default function SecurityAudit() {
                       <td className="mono">{log.target_type}:{log.target_id}</td>
                       <td className="mono" style={{ fontSize: 11.5 }}>{log.timestamp}</td>
                       <td><StatusBadge status={log.result} dot /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Authentication & Login Audit */}
+      <div className="card" style={{ marginBottom: 18 }}>
+        <div className="card-header">
+          <h2 className="card-title">
+            <Lock size={17} color="var(--primary)" />
+            Authentication &amp; Session Audit
+          </h2>
+        </div>
+        <div className="card-body" style={{ padding: 0 }}>
+          {loginAudits.length === 0 ? (
+            <EmptyState
+              title="No authentication events recorded"
+              description="Logins, failures, lockouts, password changes, and registrations appear here."
+            />
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Event ID</th>
+                    <th>Identifier</th>
+                    <th>Event</th>
+                    <th>IP</th>
+                    <th>Timestamp (UTC)</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loginAudits.map((ev) => (
+                    <tr key={ev.id}>
+                      <td className="mono">{ev.event_id}</td>
+                      <td className="mono">{ev.identifier}</td>
+                      <td className="mono" style={{ fontWeight: 600 }}>{ev.event_type}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{ev.ip_address || '—'}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{ev.timestamp}</td>
+                      <td><StatusBadge status={ev.success ? 'SUCCESS' : 'DENIED'} label={ev.success ? 'SUCCESS' : 'FAILED'} dot /></td>
                     </tr>
                   ))}
                 </tbody>

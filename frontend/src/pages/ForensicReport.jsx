@@ -6,6 +6,7 @@ import {
   fetchReportDetail,
   fetchReports,
   generateReport,
+  getApprovalPackageDownloadUrl,
   getReportDownloadUrl,
 } from '../services/investigationService';
 import { fetchIncidents } from '../services/incidentService';
@@ -107,14 +108,24 @@ export default function ForensicReport() {
             <Printer size={14} /> Print
           </button>
           {selectedReport && (
-            <a
-              className="btn btn-secondary btn-sm"
-              href={getReportDownloadUrl(selectedReport.report_id)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Download size={14} /> Download PDF
-            </a>
+            <>
+              <a
+                className="btn btn-secondary btn-sm"
+                href={getReportDownloadUrl(selectedReport.report_id)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Download size={14} /> Download PDF
+              </a>
+              <a
+                className="btn btn-secondary btn-sm"
+                href={getApprovalPackageDownloadUrl(selectedReport.report_id)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Download size={14} /> Approval Package (JSON)
+              </a>
+            </>
           )}
         </div>
       </div>

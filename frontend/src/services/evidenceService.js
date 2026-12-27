@@ -14,3 +14,6 @@ export const verifyEvidenceIntegrity = (evidenceId) =>
 
 export const fetchIntegrityHistory = (params = {}) =>
   api.get('/api/integrity/history', { params }).then((r) => r.data);
+
+export const fetchEvidenceCustody = (evidenceId) =>
+  api.get(`/api/evidence/${evidenceId}/custody`).then((r) => r.data);

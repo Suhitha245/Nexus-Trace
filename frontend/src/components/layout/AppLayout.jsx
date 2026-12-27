@@ -6,6 +6,7 @@ import Topbar from './Topbar';
 import FloatingCopilotDrawer from '../copilot/FloatingCopilotDrawer';
 import { ToastContainer } from '../common/Feedback';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { PREVIEW_EVIDENCE } from '../../data/demoPreviewData';
 
 const ROUTE_META = [
@@ -13,10 +14,18 @@ const ROUTE_META = [
   { match: (p) => p.startsWith('/evidence'), section: 'Workspace', title: 'Evidence Explorer' },
   { match: (p) => p.startsWith('/timeline'), section: 'Workspace', title: 'Incident Timeline' },
   { match: (p) => p.startsWith('/graph'), section: 'Workspace', title: 'Relationship Graph' },
-  { match: (p) => p.startsWith('/investigation'), section: 'Workspace', title: 'Investigation Room' },
-  { match: (p) => p.startsWith('/copilot'), section: 'Workspace', title: 'NEXUS Copilot' },
-  { match: (p) => p.startsWith('/reports'), section: 'Workspace', title: 'Forensic Reports' },
-  { match: (p) => p.startsWith('/security'), section: 'System', title: 'Security & Audit' },
+  { match: (p) => p.startsWith('/investigation'), section: 'Investigation', title: 'Investigation Room' },
+  { match: (p) => p.startsWith('/replay'), section: 'Investigation', title: 'Incident Replay' },
+  { match: (p) => p.startsWith('/blast-radius'), section: 'Investigation', title: 'Blast Radius Analysis' },
+  { match: (p) => p.startsWith('/benchmarking'), section: 'Investigation', title: 'Investigation Benchmarking' },
+  { match: (p) => p.startsWith('/copilot'), section: 'Investigation', title: 'NEXUS Copilot' },
+  { match: (p) => p.startsWith('/reports'), section: 'Reporting', title: 'Forensic Reports' },
+  { match: (p) => p.startsWith('/passports/verify'), section: 'Reporting', title: 'Passport Verification' },
+  { match: (p) => p.startsWith('/passports'), section: 'Reporting', title: 'Forensic Trust Passports' },
+  { match: (p) => p.startsWith('/admin/users'), section: 'Administration', title: 'User Management' },
+  { match: (p) => p.startsWith('/security'), section: 'Administration', title: 'Security & Audit' },
+  { match: (p) => p.startsWith('/settings'), section: 'Administration', title: 'Settings' },
+  { match: (p) => p.startsWith('/profile'), section: 'Account', title: 'Profile & Password' },
 ];
 
 const QUICK_NAV = [
@@ -42,6 +51,7 @@ export default function AppLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [query, setQuery] = useState('');
   const { toasts, dismissToast, searchOpen, setSearchOpen } = useApp();
+  const { hasRole } = useAuth();
 
   const meta = ROUTE_META.find((r) => r.match(location.pathname)) || ROUTE_META[0];
 
@@ -127,7 +137,7 @@ export default function AppLayout({ children }) {
       )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      <FloatingCopilotDrawer />
+      {hasRole('Investigator', 'Administrator') && <FloatingCopilotDrawer />}
     </div>
   );
 }

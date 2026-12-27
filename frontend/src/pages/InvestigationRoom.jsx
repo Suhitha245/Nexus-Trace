@@ -11,12 +11,14 @@ import {
   fetchHypotheses,
   fetchIncidentInvestigations,
   fetchInvestigationAgents,
+  fetchReasoningTrace,
   fetchVerdict,
   resumeInvestigation,
   startInvestigation,
   fetchSimulatorScenarios,
   triggerScenario,
   resetDemoData,
+  exportReasoningTraceUrl,
 } from '../services/investigationService';
 import { fetchIncidents as getIncidents } from '../services/incidentService';
 import { AGENT_DEFINITIONS, PREVIEW_INCIDENTS } from '../data/demoPreviewData';
@@ -32,6 +34,8 @@ export default function InvestigationRoom() {
   const [hypotheses, setHypotheses] = useState([]);
   const [challenges, setChallenges] = useState([]);
   const [verdict, setVerdict] = useState(null);
+  const [reasoningTrace, setReasoningTrace] = useState([]);
+  const [compareMode, setCompareMode] = useState('cards');
   const [history, setHistory] = useState([]);
   const [activeExecutionId, setActiveExecutionId] = useState(null);
   const [running, setRunning] = useState(false);
@@ -54,13 +58,14 @@ export default function InvestigationRoom() {
     }
 
     try {
-      const [incData, invHist, hypData, chalData, verData, scenData] = await Promise.allSettled([
+      const [incData, invHist, hypData, chalData, verData, scenData, traceData] = await Promise.allSettled([
         getIncidents(),
         fetchIncidentInvestigations(incidentId),
         fetchHypotheses(incidentId),
         fetchChallenges(incidentId),
         fetchVerdict(incidentId),
         fetchSimulatorScenarios(),
+        fetchReasoningTrace(incidentId),
       ]);
 
       if (incData.status === 'fulfilled') {
@@ -89,6 +94,9 @@ export default function InvestigationRoom() {
       }
       if (scenData.status === 'fulfilled') {
         setScenarios(scenData.value?.scenarios || scenData.value || []);
+      }
+      if (traceData.status === 'fulfilled') {
+        setReasoningTrace(traceData.value?.items || []);
       }
     } catch (err) {
       addToast(err.message || 'Failed to load investigation state.', 'error');
@@ -328,13 +336,60 @@ export default function InvestigationRoom() {
         <div className="card-header">
           <div>
             <h2 className="card-title">Competing Root-Cause Hypotheses</h2>
-            <p className="card-subtitle">Up to four evidence-grounded explanations validated by Pydantic</p>
+            <p className="card-subtitle">Side-by-side comparison (non-calibrated alignment scores — not statistical probabilities)</p>
           </div>
+          {hypotheses.length > 0 && (
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                className={`btn btn-sm ${compareMode === 'cards' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setCompareMode('cards')}
+              >
+                Cards
+              </button>
+              <button
+                className={`btn btn-sm ${compareMode === 'table' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setCompareMode('table')}
+              >
+                Side-by-Side Matrix
+              </button>
+            </div>
+          )}
         </div>
         <div className="card-body">
           {hypotheses.length === 0 ? (
             <div className="empty-state" style={{ padding: '24px 16px' }}>
               <div>No hypotheses generated yet. Click <strong>Start Investigation</strong> once backend is connected.</div>
+            </div>
+          ) : compareMode === 'table' ? (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Hypothesis</th>
+                    <th>Alignment Score*</th>
+                    <th>Supporting Evidence</th>
+                    <th>Contradictory Evidence</th>
+                    <th>Missing Evidence</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {hypotheses.map((h, i) => (
+                    <tr key={h.hypothesis_id}>
+                      <td>
+                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--primary)', fontWeight: 700 }}>
+                          {h.hypothesis_id} {i === 0 && '· LEADING'}
+                        </div>
+                        <div style={{ fontWeight: 600 }}>{h.title}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{h.explanation}</div>
+                      </td>
+                      <td className="mono" style={{ fontWeight: 700 }}>{Number(h.support_score).toFixed(0)} / 100</td>
+                      <td>{(h.supporting_evidence || []).join(', ') || 'None'}</td>
+                      <td>{(h.contradictory_evidence || []).join(', ') || 'None'}</td>
+                      <td style={{ fontSize: 12 }}>{(h.missing_evidence || []).join('; ') || 'None'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="two-col-even" style={{ marginBottom: 0 }}>
@@ -401,6 +456,69 @@ export default function InvestigationRoom() {
 
       {/* Verdict Preview */}
       {verdict && <VerdictPanel verdict={verdict} />}
+
+      {/* Forensic Reasoning Trace */}
+      <div className="card" style={{ marginTop: 18 }}>
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Forensic Reasoning Trace</h2>
+            <p className="card-subtitle">
+              Chronological record of actual agent executions, tool calls, examined evidence, and verdict gates
+            </p>
+          </div>
+          {reasoningTrace.length > 0 && (
+            <div style={{ display: 'flex', gap: 6 }}>
+              <a
+                className="btn btn-secondary btn-sm"
+                href={exportReasoningTraceUrl(incidentId, 'json')}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Export JSON
+              </a>
+              <a
+                className="btn btn-secondary btn-sm"
+                href={exportReasoningTraceUrl(incidentId, 'markdown')}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Export Markdown
+              </a>
+            </div>
+          )}
+        </div>
+        <div className="card-body">
+          {reasoningTrace.length === 0 ? (
+            <div className="empty-state" style={{ padding: '20px 16px' }}>
+              <div>Run an investigation to record the chronological forensic reasoning trace.</div>
+            </div>
+          ) : (
+            <div className="timeline-list">
+              {reasoningTrace.map((tr) => (
+                <div className="timeline-item" key={tr.trace_id}>
+                  <span className="timeline-dot" />
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
+                    <span className="mono" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--primary)' }}>
+                      Step {tr.step_order}
+                    </span>
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>{tr.agent_name}</span>
+                    <span className="badge badge-neutral">{tr.stage_type}</span>
+                    <StatusBadge status={tr.status} />
+                  </div>
+                  <div style={{ fontSize: 13 }}>{tr.summary}</div>
+                  {tr.evidence_refs?.length > 0 && (
+                    <div style={{ marginTop: 6, display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                      {tr.evidence_refs.map((eid) => (
+                        <span key={eid} className="badge badge-info mono">{eid}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       <ConfirmDialog
         open={confirmReset}

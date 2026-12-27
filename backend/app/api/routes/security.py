@@ -2,17 +2,22 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import require_role
 from app.config import get_settings
 from app.database.session import get_db
 from app.engines.integrity_engine import summarize_integrity
-from app.models.entities import AuditLog, IntegrityCheck
+from app.models.entities import AuditLog, IntegrityCheck, User
 from app.schemas.common import AuditLogOut, PaginatedResponse
 from app.security.safety import APPROVED_CONNECTOR_ALLOWLIST
 
 router = APIRouter(tags=["Security & Audit"])
 
 
-@router.get("/audit-logs", response_model=PaginatedResponse[AuditLogOut])
+@router.get(
+    "/audit-logs",
+    response_model=PaginatedResponse[AuditLogOut],
+    dependencies=[Depends(require_role("Administrator"))],
+)
 def list_audit_logs(
     actor: str | None = None,
     action: str | None = None,
@@ -50,7 +55,10 @@ def list_audit_logs(
     )
 
 
-@router.get("/integrity/history")
+@router.get(
+    "/integrity/history",
+    dependencies=[Depends(require_role("Investigator", "Administrator"))],
+)
 def list_integrity_history(
     evidence_id: str | None = None,
     page: int = Query(1, ge=1),
@@ -83,7 +91,10 @@ def list_integrity_history(
     }
 
 
-@router.get("/security/status")
+@router.get(
+    "/security/status",
+    dependencies=[Depends(require_role("Administrator"))],
+)
 def get_security_status(db: Session = Depends(get_db)):
     settings = get_settings()
     denied_count = db.scalar(

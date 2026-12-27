@@ -30,6 +30,7 @@ from app.models.entities import (
     Evidence,
     Hypothesis,
     Incident,
+    InvestigationPassport,
     Report,
     Verdict,
 )
@@ -74,6 +75,12 @@ def build_report_content(db: Session, incident_id: str) -> dict[str, Any]:
         select(Verdict)
         .where(Verdict.incident_id == incident_id)
         .order_by(desc(Verdict.created_at))
+        .limit(1)
+    )
+    latest_passport = db.scalar(
+        select(InvestigationPassport)
+        .where(InvestigationPassport.incident_id == incident_id)
+        .order_by(desc(InvestigationPassport.created_at))
         .limit(1)
     )
     audit_rows = list(
@@ -190,6 +197,16 @@ def build_report_content(db: Session, incident_id: str) -> dict[str, Any]:
         "confidence_limitations": verdict_dict.get("limitations", []),
         "recommended_actions": verdict_dict.get("recommendations", []),
         "evidence_references": [e.evidence_id for e in evidence_rows],
+        "passport_reference": (
+            {
+                "passport_id": latest_passport.passport_id,
+                "manifest_sha256": latest_passport.manifest_sha256,
+                "signed": bool(latest_passport.signatures),
+                "created_at": latest_passport.created_at.isoformat(),
+            }
+            if latest_passport
+            else None
+        ),
         "audit_trail": [
             {
                 "action": a.action,

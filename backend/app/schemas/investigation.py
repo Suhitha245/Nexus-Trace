@@ -13,6 +13,8 @@ class HypothesisItem(BaseModel):
     supporting_evidence: List[str] = Field(default_factory=list)
     contradictory_evidence: List[str] = Field(default_factory=list)
     missing_evidence: List[str] = Field(default_factory=list)
+    related_services: List[str] = Field(default_factory=list)
+    assessment_status: str = "COMPETING"
     support_score: float = Field(ge=0.0, le=100.0)
     limitations: List[str] = Field(default_factory=list)
 

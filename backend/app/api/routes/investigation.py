@@ -1,12 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import get_current_user, require_role
 from app.database.session import get_db
-from app.models.entities import AgentExecution, Challenge, Hypothesis, Incident, Verdict
+from app.models.entities import AgentExecution, Challenge, Hypothesis, Incident, ReasoningTraceEvent, User, Verdict
 from app.orchestrator.graph import run_investigation_workflow
 
-router = APIRouter(tags=["Multi-Agent Investigation"])
+router = APIRouter(tags=["Multi-Agent Investigation"], dependencies=[Depends(get_current_user)])
 
 
 def _serialize_agent(row: AgentExecution) -> dict:
@@ -26,17 +28,25 @@ def _serialize_agent(row: AgentExecution) -> dict:
 
 
 @router.post("/incidents/{incident_id}/investigate")
-def investigate_incident(incident_id: str, db: Session = Depends(get_db)):
+def investigate_incident(
+    incident_id: str,
+    user: User = Depends(require_role("Investigator", "Administrator")),
+    db: Session = Depends(get_db),
+):
     if not db.scalar(select(Incident.id).where(Incident.incident_id == incident_id)):
         raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found.")
     try:
-        return run_investigation_workflow(db, incident_id, actor="investigator")
+        return run_investigation_workflow(db, incident_id, actor=user.username)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Investigation execution failed: {exc}") from exc
 
 
 @router.post("/investigations/{execution_id}/resume")
-def resume_investigation(execution_id: str, db: Session = Depends(get_db)):
+def resume_investigation(
+    execution_id: str,
+    user: User = Depends(require_role("Investigator", "Administrator")),
+    db: Session = Depends(get_db),
+):
     sample = db.scalar(select(AgentExecution).where(AgentExecution.execution_id == execution_id))
     if not sample:
         raise HTTPException(status_code=404, detail=f"Execution {execution_id} not found.")
@@ -44,7 +54,7 @@ def resume_investigation(execution_id: str, db: Session = Depends(get_db)):
         db,
         sample.incident_id,
         execution_id=None,
-        actor="investigator-resume",
+        actor=user.username,
     )
 
 
@@ -199,3 +209,64 @@ def get_incident_verdict(incident_id: str, db: Session = Depends(get_db)):
         "recommendations": row.recommendations,
         "created_at": row.created_at.isoformat(),
     }
+
+
+@router.get("/incidents/{incident_id}/reasoning-trace")
+def get_reasoning_trace(incident_id: str, db: Session = Depends(get_db)):
+    rows = list(
+        db.scalars(
+            select(ReasoningTraceEvent)
+            .where(ReasoningTraceEvent.incident_id == incident_id)
+            .order_by(ReasoningTraceEvent.step_order.asc(), ReasoningTraceEvent.id.asc())
+        )
+    )
+    return {
+        "incident_id": incident_id,
+        "items": [
+            {
+                "trace_id": r.trace_id,
+                "execution_id": r.execution_id,
+                "step_order": r.step_order,
+                "stage_type": r.stage_type,
+                "agent_name": r.agent_name,
+                "summary": r.summary,
+                "evidence_refs": r.evidence_refs,
+                "details": r.details_json,
+                "status": r.status,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/incidents/{incident_id}/reasoning-trace/export")
+def export_reasoning_trace(
+    incident_id: str,
+    format: str = Query("json", pattern="^(json|markdown)$"),
+    db: Session = Depends(get_db),
+):
+    data = get_reasoning_trace(incident_id, db)
+    if format == "markdown":
+        lines = [
+            f"# NEXUS-TRACE Forensic Reasoning Trace — {incident_id}",
+            "",
+            *[
+                f"### Step {item['step_order']}: {item['agent_name']} (`{item['stage_type']}`)\n"
+                f"- **Summary:** {item['summary']}\n"
+                f"- **Evidence Examined:** {', '.join(item['evidence_refs']) or 'None'}\n"
+                f"- **Timestamp (UTC):** {item['created_at']}\n"
+                for item in data["items"]
+            ],
+        ]
+        return Response(
+            content="\n".join(lines),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{incident_id}-reasoning-trace.md"'},
+        )
+    import json
+    return Response(
+        content=json.dumps(data, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{incident_id}-reasoning-trace.json"'},
+    )

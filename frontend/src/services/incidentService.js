@@ -17,3 +17,13 @@ export const fetchTimeline = (incidentId, params = {}) =>
 
 export const fetchGraph = (incidentId) =>
   api.get(`/api/incidents/${incidentId}/graph`).then((r) => r.data);
+
+export const fetchIncidentReplay = (incidentId) =>
+  api.get(`/api/incidents/${incidentId}/replay`).then((r) => r.data);
+
+export const fetchBlastRadius = (incidentId, targetService) =>
+  api
+    .get(`/api/incidents/${incidentId}/blast-radius`, {
+      params: targetService ? { target_service: targetService } : {},
+    })
+    .then((r) => r.data);

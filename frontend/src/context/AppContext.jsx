@@ -1,10 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { fetchDashboardOverview } from '../services/incidentService';
 import { PREVIEW_DASHBOARD } from '../data/demoPreviewData';
+import { useAuth } from './AuthContext';
 
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
+  const { isAuthenticated } = useAuth();
   const [backendConnected, setBackendConnected] = useState(false);
   const [environmentMode, setEnvironmentMode] = useState('DEMO ENVIRONMENT');
   const [dashboard, setDashboard] = useState(PREVIEW_DASHBOARD);
@@ -37,6 +39,7 @@ export function AppProvider({ children }) {
   }, []);
 
   const refreshSystemStatus = useCallback(async () => {
+    if (!isAuthenticated) return null;
     try {
       const data = await fetchDashboardOverview();
       setBackendConnected(true);
@@ -52,11 +55,15 @@ export function AppProvider({ children }) {
       setDashboard(PREVIEW_DASHBOARD);
       return null;
     }
-  }, [selectedIncidentId]);
+  }, [isAuthenticated, selectedIncidentId]);
 
   useEffect(() => {
-    refreshSystemStatus();
-  }, [refreshSystemStatus]);
+    if (isAuthenticated) {
+      refreshSystemStatus();
+    } else {
+      setBackendConnected(false);
+    }
+  }, [isAuthenticated, refreshSystemStatus]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
