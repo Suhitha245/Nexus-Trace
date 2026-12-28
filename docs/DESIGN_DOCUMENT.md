@@ -45,7 +45,7 @@ flowchart TD
     API --> ORCH["8-Agent Orchestrator (LangGraph + Sequential Fallback)"]
     API --> COP["NEXUS Copilot Engine"]
     API --> PSP["Trust Passport & ReportLab PDF Engines"]
-    API --> DB[("SQLAlchemy ORM (21 Tables: SQLite Dev / PostgreSQL Prod)")]
+    API --> DB[("SQLAlchemy ORM (24 Tables: SQLite Dev / PostgreSQL Prod)")]
     PSP --> STORE["Sandboxed Evidence & Report Storage"]
 ```
 

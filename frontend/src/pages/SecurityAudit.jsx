@@ -1,558 +1,280 @@
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, Lock, Activity, AlertTriangle, Info } from 'lucide-react';
+import StatusBadge from '../components/common/StatusBadge';
+import { EmptyState, LoadingState } from '../components/common/States';
+import { fetchAuditLogs, fetchSecurityStatus } from '../services/investigationService';
+import { fetchLoginAudits } from '../services/adminService';
+import { fetchIntegrityHistory } from '../services/evidenceService';
+import { useApp } from '../context/AppContext';
 
-import React, { useMemo, useState } from "react";
-import {
-  ShieldCheck,
-  ShieldAlert,
-  Lock,
-  Activity,
-  Search,
-  Filter,
-  Clock,
-  User,
-  Database,
-  FileText,
-  CheckCircle2,
-  AlertTriangle,
-  Eye,
-  RefreshCw,
-  Download,
-  Server,
-  KeyRound,
-  Fingerprint,
-} from "lucide-react";
+export default function SecurityAudit() {
+  const { backendConnected } = useApp();
+  const [status, setStatus] = useState(null);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [loginAudits, setLoginAudits] = useState([]);
+  const [integrityHistory, setIntegrityHistory] = useState([]);
+  const [loading, setLoading] = useState(false);
 
-const auditLogs = [
-  {
-    id: "AUD-001",
-    time: "09:15:22",
-    user: "System Admin",
-    action: "Investigation Created",
-    resource: "INC-001",
-    category: "Incident",
-    status: "Success",
-    details: "Sample incident record created.",
-  },
-  {
-    id: "AUD-002",
-    time: "09:18:32",
-    user: "Evidence Collector",
-    action: "Evidence Registered",
-    resource: "EVD-001",
-    category: "Evidence",
-    status: "Success",
-    details: "Sample server access log registered.",
-  },
-  {
-    id: "AUD-003",
-    time: "09:20:15",
-    user: "Evidence Collector",
-    action: "Evidence Registered",
-    resource: "EVD-002",
-    category: "Evidence",
-    status: "Success",
-    details: "Sample database error log registered.",
-  },
-  {
-    id: "AUD-004",
-    time: "09:25:10",
-    user: "Integrity Agent",
-    action: "Integrity Check Requested",
-    resource: "EVD-004",
-    category: "Integrity",
-    status: "Pending",
-    details: "Integrity verification has not been performed.",
-  },
-  {
-    id: "AUD-005",
-    time: "09:31:05",
-    user: "System Admin",
-    action: "Investigation Updated",
-    resource: "INC-001",
-    category: "Incident",
-    status: "Success",
-    details: "Sample investigation status updated.",
-  },
-  {
-    id: "AUD-006",
-    time: "09:40:45",
-    user: "Forensic Analyst",
-    action: "Report Prepared",
-    resource: "REPORT-001",
-    category: "Report",
-    status: "Success",
-    details: "Demonstration report prepared.",
-  },
-];
+  useEffect(() => {
+    if (!backendConnected) return;
+    setLoading(true);
+    Promise.allSettled([
+      fetchSecurityStatus(),
+      fetchAuditLogs({ page: 1, page_size: 50 }),
+      fetchIntegrityHistory({ page: 1, page_size: 50 }),
+      fetchLoginAudits({ page: 1, page_size: 30 }),
+    ])
+      .then(([secRes, auditRes, intRes, loginRes]) => {
+        if (secRes.status === 'fulfilled') setStatus(secRes.value);
+        if (auditRes.status === 'fulfilled') {
+          setAuditLogs(Array.isArray(auditRes.value) ? auditRes.value : auditRes.value.items || []);
+        }
+        if (intRes.status === 'fulfilled') {
+          setIntegrityHistory(Array.isArray(intRes.value) ? intRes.value : intRes.value.items || []);
+        }
+        if (loginRes.status === 'fulfilled') {
+          setLoginAudits(loginRes.value.items || []);
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [backendConnected]);
 
-const securityChecks = [
-  {
-    name: "Authentication Monitoring",
-    description: "Authentication activity monitoring",
-    status: "Demo",
-    icon: Lock,
-  },
-  {
-    name: "Access Control",
-    description: "Role-based access control interface",
-    status: "Demo",
-    icon: KeyRound,
-  },
-  {
-    name: "Evidence Integrity",
-    description: "SHA-256 verification workflow",
-    status: "Pending",
-    icon: Fingerprint,
-  },
-  {
-    name: "Audit Logging",
-    description: "Investigation activity records",
-    status: "Demo",
-    icon: FileText,
-  },
-];
-
-function SecurityAudit() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [activeFilter, setActiveFilter] = useState("All");
-  const [selectedLog, setSelectedLog] = useState(null);
-
-  const filters = [
-    "All",
-    "Incident",
-    "Evidence",
-    "Integrity",
-    "Report",
-  ];
-
-  const filteredLogs = useMemo(() => {
-    return auditLogs.filter((log) => {
-      const query = searchTerm.toLowerCase();
-
-      const matchesSearch =
-        log.id.toLowerCase().includes(query) ||
-        log.user.toLowerCase().includes(query) ||
-        log.action.toLowerCase().includes(query) ||
-        log.resource.toLowerCase().includes(query);
-
-      const matchesFilter =
-        activeFilter === "All" ||
-        log.category === activeFilter;
-
-      return matchesSearch && matchesFilter;
-    });
-  }, [searchTerm, activeFilter]);
-
-  const exportAuditLogs = () => {
-    const headers = [
-      "Audit ID",
-      "Time",
-      "User",
-      "Action",
-      "Resource",
-      "Category",
-      "Status",
-    ];
-
-    const rows = filteredLogs.map((log) => [
-      log.id,
-      log.time,
-      log.user,
-      log.action,
-      log.resource,
-      log.category,
-      log.status,
-    ]);
-
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(",")
-      )
-      .join("\n");
-
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "NEXUS-TRACE-audit-demo.csv";
-    link.click();
-
-    URL.revokeObjectURL(url);
-  };
-
-  const resetFilters = () => {
-    setSearchTerm("");
-    setActiveFilter("All");
-  };
+  const securityEvents = auditLogs.filter(
+    (log) => log.result === 'DENIED' || log.result === 'MISMATCH' || log.result === 'FAILED'
+  );
 
   return (
-    <div className="security-page">
-      <div className="security-header">
+    <div>
+      <div className="page-header">
         <div>
-          <div className="security-eyebrow">
-            <ShieldCheck size={15} />
-            PLATFORM SECURITY
-          </div>
-
-          <h1>Security & Audit</h1>
-
-          <p>
-            Monitor security controls, review audit activity,
-            and inspect evidence integrity status.
+          <h2 className="page-heading">Security &amp; Audit</h2>
+          <p className="page-description">
+            Monitor evidence protection, access control and forensic investigation activity.
           </p>
         </div>
-
-        <div className="security-demo-label">
-          <span></span>
-          DEMO MONITORING
-        </div>
+        <StatusBadge status={backendConnected ? 'SUCCESS' : 'WARNING'} label={backendConnected ? 'AUDIT ACTIVE' : 'AWAITING BACKEND'} />
       </div>
 
-      <div className="security-alert-banner">
-        <ShieldAlert size={21} />
-        <div>
-          <strong>Verification required</strong>
-          <p>
-            Evidence integrity checks are pending. Security
-            controls displayed here are interface demonstrations,
-            not live security monitoring.
-          </p>
-        </div>
-      </div>
-
-      <div className="security-stats">
-        <div className="security-stat-card">
-          <div className="security-stat-icon blue">
-            <Activity size={21} />
-          </div>
-          <div>
-            <strong>06</strong>
-            <span>Sample Audit Events</span>
-          </div>
-        </div>
-
-        <div className="security-stat-card">
-          <div className="security-stat-icon green">
-            <CheckCircle2 size={21} />
-          </div>
-          <div>
-            <strong>05</strong>
-            <span>Sample Successful Events</span>
-          </div>
-        </div>
-
-        <div className="security-stat-card">
-          <div className="security-stat-icon orange">
-            <AlertTriangle size={21} />
-          </div>
-          <div>
-            <strong>01</strong>
-            <span>Pending Verification</span>
-          </div>
-        </div>
-
-        <div className="security-stat-card">
-          <div className="security-stat-icon purple">
-            <Database size={21} />
-          </div>
-          <div>
-            <strong>04</strong>
-            <span>Security Control Areas</span>
-          </div>
-        </div>
-      </div>
-
-      <section className="security-controls-section">
-        <div className="security-section-heading">
-          <div>
-            <h3>Security Control Overview</h3>
-            <p>Demonstration of platform security capabilities.</p>
-          </div>
-          <ShieldCheck size={21} />
-        </div>
-
-        <div className="security-control-grid">
-          {securityChecks.map((check) => {
-            const Icon = check.icon;
-
-            return (
-              <div className="security-control-card" key={check.name}>
-                <div className="security-control-top">
-                  <div className="security-control-icon">
-                    <Icon size={21} />
-                  </div>
-
-                  <span
-                    className={`security-control-status ${
-                      check.status === "Pending" ? "pending" : ""
-                    }`}
-                  >
-                    {check.status}
-                  </span>
-                </div>
-
-                <h4>{check.name}</h4>
-                <p>{check.description}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="security-audit-section">
-        <div className="security-section-heading">
-          <div>
-            <h3>Audit Trail</h3>
-            <p>
-              Review sample actions recorded during the investigation.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            className="security-export-btn"
-            onClick={exportAuditLogs}
-          >
-            <Download size={16} />
-            Export Logs
-          </button>
-        </div>
-
-        <div className="security-toolbar">
-          <div className="security-search">
-            <Search size={17} />
-            <input
-              type="text"
-              placeholder="Search audit ID, user, action, or resource..."
-              value={searchTerm}
-              onChange={(event) =>
-                setSearchTerm(event.target.value)
-              }
-            />
-          </div>
-
-          <button
-            type="button"
-            className="security-reset-btn"
-            onClick={resetFilters}
-          >
-            <RefreshCw size={14} />
-            Reset
-          </button>
-        </div>
-
-        <div className="security-filter-list">
-          <Filter size={15} />
-
-          {filters.map((filter) => (
-            <button
-              type="button"
-              key={filter}
-              className={activeFilter === filter ? "active" : ""}
-              onClick={() => setActiveFilter(filter)}
-            >
-              {filter}
-            </button>
-          ))}
-        </div>
-
-        <div className="security-table-wrapper">
-          <table className="security-table">
-            <thead>
-              <tr>
-                <th>Audit ID</th>
-                <th>Timestamp</th>
-                <th>User / Agent</th>
-                <th>Action</th>
-                <th>Resource</th>
-                <th>Status</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {filteredLogs.map((log) => (
-                <tr key={log.id}>
-                  <td>
-                    <strong className="security-audit-id">
-                      {log.id}
-                    </strong>
-                  </td>
-
-                  <td>
-                    <span className="security-time">
-                      <Clock size={13} />
-                      {log.time}
-                    </span>
-                  </td>
-
-                  <td>
-                    <span className="security-user">
-                      <User size={14} />
-                      {log.user}
-                    </span>
-                  </td>
-
-                  <td>{log.action}</td>
-
-                  <td>
-                    <span className="security-resource">
-                      {log.resource}
-                    </span>
-                  </td>
-
-                  <td>
-                    <span
-                      className={`security-event-status ${
-                        log.status === "Pending" ? "pending" : ""
-                      }`}
-                    >
-                      {log.status === "Pending" ? (
-                        <AlertTriangle size={13} />
-                      ) : (
-                        <CheckCircle2 size={13} />
-                      )}
-                      {log.status}
-                    </span>
-                  </td>
-
-                  <td>
-                    <button
-                      type="button"
-                      className="security-view-btn"
-                      onClick={() => setSelectedLog(log)}
-                    >
-                      <Eye size={15} />
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredLogs.length === 0 && (
-                <tr>
-                  <td colSpan="7">
-                    <div className="security-empty">
-                      <Search size={25} />
-                      <strong>No audit records found</strong>
-                      <span>Try another search or filter.</span>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="security-integrity-section">
-        <div className="security-integrity-icon">
-          <Fingerprint size={25} />
-        </div>
-
-        <div className="security-integrity-content">
-          <h3>Evidence Integrity Verification</h3>
-          <p>
-            Evidence records are awaiting verification. A real
-            implementation must calculate SHA-256 hashes from
-            original evidence files and compare them against
-            securely stored reference hashes.
-          </p>
-        </div>
-
-        <span className="security-integrity-pending">
-          <AlertTriangle size={14} />
-          Pending
-        </span>
-      </section>
-
-      <div className="security-footer-note">
-        <Server size={17} />
-        <p>
-          <strong>Security notice:</strong> All audit events and
-          control statuses on this page are sample data. Live
-          authentication, access control, tamper detection, and
-          audit logging require backend integration.
-        </p>
-      </div>
-
-      {selectedLog && (
-        <div
-          className="security-modal-overlay"
-          onClick={() => setSelectedLog(null)}
-        >
-          <div
-            className="security-modal"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="security-modal-header">
-              <div>
-                <span>AUDIT EVENT DETAILS</span>
-                <h2>{selectedLog.id}</h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedLog(null)}
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="security-modal-body">
-              <div>
-                <span>Timestamp</span>
-                <strong>{selectedLog.time}</strong>
-              </div>
-
-              <div>
-                <span>User / Agent</span>
-                <strong>{selectedLog.user}</strong>
-              </div>
-
-              <div>
-                <span>Action</span>
-                <strong>{selectedLog.action}</strong>
-              </div>
-
-              <div>
-                <span>Resource</span>
-                <strong>{selectedLog.resource}</strong>
-              </div>
-
-              <div>
-                <span>Category</span>
-                <strong>{selectedLog.category}</strong>
-              </div>
-
-              <div>
-                <span>Status</span>
-                <strong>{selectedLog.status}</strong>
-              </div>
-
-              <div className="security-modal-description">
-                <span>Description</span>
-                <p>{selectedLog.details}</p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="security-modal-close"
-              onClick={() => setSelectedLog(null)}
-            >
-              Close
-            </button>
-          </div>
+      {!backendConnected && (
+        <div className="notice-banner warning">
+          <Info size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+          <span>
+            Audit logs and integrity verification records are never fabricated. Connect the FastAPI backend to inspect live recorded security activity.
+          </span>
         </div>
       )}
+
+      {/* Read-only policy */}
+      <div className="card" style={{ marginBottom: 18 }}>
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              <Lock size={17} color="var(--primary)" />
+              Read-Only Access Policy
+            </h2>
+            <p className="card-subtitle">Approved forensic connector boundaries</p>
+          </div>
+          <StatusBadge status="SUPPORTED" label="READ-ONLY ENFORCED" />
+        </div>
+        <div className="card-body">
+          <div className="kv-grid">
+            <div className="kv-item">
+              <span className="kv-label">Infrastructure Mutations</span>
+              <span className="kv-value">Disabled (no restarts, deployments, or config changes)</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-label">Database Connector Policy</span>
+              <span className="kv-value">{status?.query_policy || 'Approved read-only query allowlist'}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-label">Evidence Storage Protection</span>
+              <span className="kv-value">{status?.storage_policy || 'Sandboxed relative keys + path traversal check'}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-label">Hash Algorithm</span>
+              <span className="kv-value mono">SHA-256 (Python hashlib + compare_digest)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Integrity History */}
+      <div className="card" style={{ marginBottom: 18 }}>
+        <div className="card-header">
+          <h2 className="card-title">
+            <ShieldCheck size={17} color="var(--primary)" />
+            Evidence Integrity Verification History
+          </h2>
+        </div>
+        <div className="card-body" style={{ padding: 0 }}>
+          {loading ? (
+            <LoadingState rows={4} />
+          ) : integrityHistory.length === 0 ? (
+            <EmptyState
+              title="No verification checks recorded yet"
+              description="Run Verify Integrity on any record in Evidence Explorer to populate SHA-256 comparison history."
+            />
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Evidence ID</th>
+                    <th>Original Hash</th>
+                    <th>Calculated Hash</th>
+                    <th>Result</th>
+                    <th>Checked At</th>
+                    <th>Actor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {integrityHistory.map((h) => (
+                    <tr key={h.id}>
+                      <td className="mono" style={{ fontWeight: 700 }}>{h.evidence_id}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{h.expected_hash?.slice(0, 16)}…</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{h.calculated_hash ? `${h.calculated_hash.slice(0, 16)}…` : 'ERROR'}</td>
+                      <td><StatusBadge status={h.result} dot /></td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{h.checked_at}</td>
+                      <td>{h.checked_by}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Audit Activity */}
+      <div className="card" style={{ marginBottom: 18 }}>
+        <div className="card-header">
+          <h2 className="card-title">
+            <Activity size={17} color="var(--primary)" />
+            Audit Activity Log
+          </h2>
+        </div>
+        <div className="card-body" style={{ padding: 0 }}>
+          {auditLogs.length === 0 ? (
+            <EmptyState
+              title="No audit activity recorded yet"
+              description="Recorded user and agent operations will appear here once the backend is connected."
+            />
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Actor</th>
+                    <th>Target</th>
+                    <th>Timestamp (UTC)</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="mono" style={{ fontWeight: 600 }}>{log.action}</td>
+                      <td>{log.actor}</td>
+                      <td className="mono">{log.target_type}:{log.target_id}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{log.timestamp}</td>
+                      <td><StatusBadge status={log.result} dot /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Authentication & Login Audit */}
+      <div className="card" style={{ marginBottom: 18 }}>
+        <div className="card-header">
+          <h2 className="card-title">
+            <Lock size={17} color="var(--primary)" />
+            Authentication &amp; Session Audit
+          </h2>
+        </div>
+        <div className="card-body" style={{ padding: 0 }}>
+          {loginAudits.length === 0 ? (
+            <EmptyState
+              title="No authentication events recorded"
+              description="Logins, failures, lockouts, password changes, and registrations appear here."
+            />
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Event ID</th>
+                    <th>Identifier</th>
+                    <th>Event</th>
+                    <th>IP</th>
+                    <th>Timestamp (UTC)</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loginAudits.map((ev) => (
+                    <tr key={ev.id}>
+                      <td className="mono">{ev.event_id}</td>
+                      <td className="mono">{ev.identifier}</td>
+                      <td className="mono" style={{ fontWeight: 600 }}>{ev.event_type}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{ev.ip_address || '—'}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{ev.timestamp}</td>
+                      <td><StatusBadge status={ev.success ? 'SUCCESS' : 'DENIED'} label={ev.success ? 'SUCCESS' : 'FAILED'} dot /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Security Events */}
+      <div className="card">
+        <div className="card-header">
+          <h2 className="card-title">
+            <AlertTriangle size={17} color="var(--danger)" />
+            Security Events (Mismatches, Denied &amp; Failed Operations)
+          </h2>
+        </div>
+        <div className="card-body" style={{ padding: 0 }}>
+          {securityEvents.length === 0 ? (
+            <EmptyState
+              title="No security alerts recorded"
+              description="Failed hash comparisons, denied queries, or unauthorized attempts will be listed here."
+            />
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Actor</th>
+                    <th>Target</th>
+                    <th>Timestamp</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {securityEvents.map((ev) => (
+                    <tr key={ev.id}>
+                      <td className="mono">{ev.action}</td>
+                      <td>{ev.actor}</td>
+                      <td className="mono">{ev.target_type}:{ev.target_id}</td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{ev.timestamp}</td>
+                      <td><StatusBadge status={ev.result} dot /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
-
-export default SecurityAudit;

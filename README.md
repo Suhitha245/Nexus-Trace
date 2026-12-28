@@ -66,7 +66,8 @@ npm run dev -- --host 127.0.0.1 --port 5173
 $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'
 backend\.venv\Scripts\python.exe -m pytest -c backend\pytest.ini backend\tests\ -v
 
-# Frontend production build
+# Frontend component tests (5 tests) & production build
+npm --prefix frontend test
 npm --prefix frontend run build
 ```
 

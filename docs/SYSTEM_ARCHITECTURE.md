@@ -13,7 +13,7 @@ flowchart TD
     API --> ORCH["8-Agent Investigation Orchestrator (LangGraph + Sequential Fallback)"]
     API --> COP["NEXUS Copilot Engine (Context-Aware + Citations)"]
     API --> PSP["Trust Passport & Report Engines (SHA-256 + HMAC + ReportLab PDF)"]
-    API --> DB[("SQLAlchemy ORM (21 Tables: SQLite Dev / PostgreSQL Prod)")]
+    API --> DB[("SQLAlchemy ORM (24 Tables: SQLite Dev / PostgreSQL Prod)")]
     PSP --> STORE["Sandboxed Evidence & Report Storage"]
 ```
 
@@ -22,7 +22,7 @@ flowchart TD
 - `agents/`: `sentinel.py`, `evidence_collector.py`, `integrity_agent.py`, `timeline_agent.py`, `relationship_agent.py`, `hypothesis_agent.py`, `challenger_agent.py`, `verdict_agent.py`, `llm_client.py`.
 - `engines/`: `detection_engine.py`, `evidence_engine.py`, `integrity_engine.py`, `timeline_engine.py`, `relationship_engine.py`, `report_engine.py`, `passport_engine.py`, `benchmark_engine.py`, `copilot_engine.py`.
 - `security/`: `auth.py` (scrypt, sessions, rate-limit, dev demo seeder), `safety.py` (SHA-256, path-traversal guard, SQL allowlist, prompt delimiters, audit logger).
-- `models/entities.py`: 21 SQLAlchemy tables covering incidents, services, evidence, integrity checks, timeline, graph, agent executions, hypotheses, challenges, verdicts, reasoning trace, passports, signatures, evidence access history, reports, copilot, users, sessions, login audits, and reset tokens.
+- `models/entities.py`: 24 SQLAlchemy tables covering incidents, services, evidence, integrity checks, timeline, graph, agent executions, hypotheses, challenges, verdicts, reasoning trace, passports, signatures, evidence access history, reports, copilot, users, sessions, login audits, and reset tokens.
 
 ## Frontend Module Layout (`frontend/src/`)
 - `context/`: `AuthContext.jsx`, `AppContext.jsx`.

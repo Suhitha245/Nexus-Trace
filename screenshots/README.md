@@ -16,7 +16,11 @@ This directory is reserved for genuine application screenshots captured from a l
 
 Optional supporting capture:
 - [ ] `11_security_audit.png` — Security & Audit (`/security`) showing authentication and investigation audit records.
-- [ ] `12_trust_passports.png` — Trust Passport and verification views, if included in the submitted demo.
+- [ ] `12_trust_passports.png` — Forensic Trust Passports (`/passports`) and Passport Verification (`/passports/verify`).
+- [ ] `13_incident_replay.png` — Interactive Incident Replay (`/replay`) timeline slider.
+- [ ] `14_blast_radius.png` — Blast Radius Analysis (`/blast-radius`) NetworkX dependency paths.
+- [ ] `15_user_management.png` — Administrator User Management (`/admin/users`).
+- [ ] `16_login.png` — Enterprise Login screen (`/login`).
 
 Do not capture or publish demo passwords, session cookies, API keys, personal data, or production secrets. If a live Gemini call cannot be demonstrated, label the captured fallback mode accurately.
 
