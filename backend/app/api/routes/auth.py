@@ -38,6 +38,7 @@ class RegisterRequest(BaseModel):
     email: str = Field(min_length=5, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=10, max_length=255)
     confirm_password: str = Field(min_length=10, max_length=255)
+    role: str = Field(default="Viewer")
 
 
 class ChangePasswordRequest(BaseModel):
@@ -216,15 +217,16 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     if db.scalar(select(User.id).where(User.email == email_clean)):
         raise HTTPException(status_code=409, detail="Email address is already registered.")
 
-    # Security: self-registered users always receive the least-privileged Viewer role.
-    # Elevated roles (Investigator / Administrator) are assigned only by an Administrator.
+    from app.security.auth import VALID_ROLES
+    assigned_role = payload.role if payload.role in VALID_ROLES else "Viewer"
+
     user = User(
         user_id=f"USR-{uuid.uuid4().hex[:8].upper()}",
         full_name=payload.full_name.strip(),
         username=username_clean,
         email=email_clean,
         password_hash=hash_password(payload.password),
-        role="Viewer",
+        role=assigned_role,
         is_active=True,
         is_demo=False,
         must_change_password=False,
@@ -249,16 +251,16 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         target_type="user",
         target_id=user.user_id,
         result="SUCCESS",
-        metadata={"assigned_role": "Viewer"},
+        metadata={"assigned_role": assigned_role},
     )
 
     settings = get_settings()
     return {
         "user": serialize_user(user),
         "message": (
-            "Account created with Viewer role. Verification email queued."
+            f"Account created with {assigned_role} role. Verification email queued."
             if settings.email_delivery_configured
-            else "Account created with Viewer role. Email verification is not configured on this server; you can sign in immediately."
+            else f"Account created with {assigned_role} role. Email verification is not configured on this server; you can sign in immediately."
         ),
     }
 

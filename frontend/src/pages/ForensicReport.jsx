@@ -10,11 +10,15 @@ import {
   getReportDownloadUrl,
 } from '../services/investigationService';
 import { fetchIncidents } from '../services/incidentService';
+import { downloadAuthenticatedFile } from '../services/api';
 import { PREVIEW_INCIDENTS } from '../data/demoPreviewData';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 
 export default function ForensicReport() {
   const { backendConnected, selectedIncidentId, addToast } = useApp();
+  const { hasRole } = useAuth();
+  const canGenerate = hasRole('Investigator', 'Administrator');
   const [incidents, setIncidents] = useState(PREVIEW_INCIDENTS);
   const [incidentId, setIncidentId] = useState(selectedIncidentId || 'INC-001');
   const [reports, setReports] = useState([]);
@@ -101,30 +105,40 @@ export default function ForensicReport() {
               </option>
             ))}
           </select>
-          <button className="btn btn-primary btn-sm" onClick={handleGenerate} disabled={generating}>
-            <Plus size={14} /> {generating ? 'Generating...' : 'Generate Report'}
-          </button>
+          {canGenerate && (
+            <button className="btn btn-primary btn-sm" onClick={handleGenerate} disabled={generating}>
+              <Plus size={14} /> {generating ? 'Generating...' : 'Generate Report'}
+            </button>
+          )}
           <button className="btn btn-secondary btn-sm" onClick={() => window.print()} disabled={!selectedReport}>
             <Printer size={14} /> Print
           </button>
           {selectedReport && (
             <>
-              <a
+              <button
+                type="button"
                 className="btn btn-secondary btn-sm"
-                href={getReportDownloadUrl(selectedReport.report_id)}
-                target="_blank"
-                rel="noreferrer"
+                onClick={() =>
+                  downloadAuthenticatedFile(
+                    getReportDownloadUrl(selectedReport.report_id),
+                    `${selectedReport.report_id}.pdf`
+                  ).catch((err) => addToast(err.message || 'PDF download failed.', 'error'))
+                }
               >
                 <Download size={14} /> Download PDF
-              </a>
-              <a
+              </button>
+              <button
+                type="button"
                 className="btn btn-secondary btn-sm"
-                href={getApprovalPackageDownloadUrl(selectedReport.report_id)}
-                target="_blank"
-                rel="noreferrer"
+                onClick={() =>
+                  downloadAuthenticatedFile(
+                    getApprovalPackageDownloadUrl(selectedReport.report_id),
+                    `${selectedReport.report_id}-approval-package.json`
+                  ).catch((err) => addToast(err.message || 'Approval package download failed.', 'error'))
+                }
               >
                 <Download size={14} /> Approval Package (JSON)
-              </a>
+              </button>
             </>
           )}
         </div>

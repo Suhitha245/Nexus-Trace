@@ -9,6 +9,7 @@ import {
   getPassportDownloadUrl,
 } from '../services/passportService';
 import { fetchIncidents } from '../services/incidentService';
+import { downloadAuthenticatedFile } from '../services/api';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -153,21 +154,66 @@ export default function TrustPassports() {
                   </h3>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <a className="btn btn-secondary btn-sm" href={getPassportDownloadUrl(selected.passport_id, 'json')} target="_blank" rel="noreferrer">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      downloadAuthenticatedFile(
+                        getPassportDownloadUrl(selected.passport_id, 'json'),
+                        `${selected.passport_id}.json`
+                      ).catch((err) => addToast(err.message || 'Download failed.', 'error'))
+                    }
+                  >
                     <Download size={13} /> Passport JSON
-                  </a>
-                  <a className="btn btn-primary btn-sm" href={getPassportDownloadUrl(selected.passport_id, 'pdf')} target="_blank" rel="noreferrer">
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() =>
+                      downloadAuthenticatedFile(
+                        getPassportDownloadUrl(selected.passport_id, 'pdf'),
+                        `${selected.passport_id}.pdf`
+                      ).catch((err) => addToast(err.message || 'Download failed.', 'error'))
+                    }
+                  >
                     <Download size={13} /> Passport PDF
-                  </a>
-                  <a className="btn btn-secondary btn-sm" href={getPassportDownloadUrl(selected.passport_id, 'manifest')} target="_blank" rel="noreferrer">
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      downloadAuthenticatedFile(
+                        getPassportDownloadUrl(selected.passport_id, 'manifest'),
+                        `${selected.passport_id}-manifest.json`
+                      ).catch((err) => addToast(err.message || 'Download failed.', 'error'))
+                    }
+                  >
                     Manifest
-                  </a>
-                  <a className="btn btn-secondary btn-sm" href={getPassportDownloadUrl(selected.passport_id, 'trace')} target="_blank" rel="noreferrer">
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      downloadAuthenticatedFile(
+                        getPassportDownloadUrl(selected.passport_id, 'trace'),
+                        `${selected.passport_id}-trace.json`
+                      ).catch((err) => addToast(err.message || 'Download failed.', 'error'))
+                    }
+                  >
                     Reasoning Trace
-                  </a>
-                  <a className="btn btn-secondary btn-sm" href={getPassportDownloadUrl(selected.passport_id, 'verification')} target="_blank" rel="noreferrer">
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      downloadAuthenticatedFile(
+                        getPassportDownloadUrl(selected.passport_id, 'verification'),
+                        `${selected.passport_id}-verification.json`
+                      ).catch((err) => addToast(err.message || 'Download failed.', 'error'))
+                    }
+                  >
                     Verification
-                  </a>
+                  </button>
                 </div>
               </div>
 

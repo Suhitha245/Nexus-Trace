@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe('NEXUS-TRACE Frontend Components & RBAC', () => {
-  it('renders clean Login page without demo credential box and validates empty submit', () => {
+  it('renders clean Login page with eye password toggle, without bottom demo box, and validates empty submit', () => {
     mockUseAuth.mockReturnValue({
       signIn: vi.fn(),
       isAuthenticated: false,
@@ -42,6 +42,7 @@ describe('NEXUS-TRACE Frontend Components & RBAC', () => {
 
     expect(screen.getByText('Sign in to NEXUS-TRACE')).toBeInTheDocument();
     expect(screen.queryByText(/Development Demo Accounts/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Show password/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
     expect(screen.getByText(/Please enter your username or email and password/i)).toBeInTheDocument();

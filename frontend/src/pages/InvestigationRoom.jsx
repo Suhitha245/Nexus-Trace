@@ -21,6 +21,7 @@ import {
   exportReasoningTraceUrl,
 } from '../services/investigationService';
 import { fetchIncidents as getIncidents } from '../services/incidentService';
+import { downloadAuthenticatedFile } from '../services/api';
 import { AGENT_DEFINITIONS, PREVIEW_INCIDENTS } from '../data/demoPreviewData';
 import { useApp } from '../context/AppContext';
 
@@ -468,22 +469,30 @@ export default function InvestigationRoom() {
           </div>
           {reasoningTrace.length > 0 && (
             <div style={{ display: 'flex', gap: 6 }}>
-              <a
+              <button
+                type="button"
                 className="btn btn-secondary btn-sm"
-                href={exportReasoningTraceUrl(incidentId, 'json')}
-                target="_blank"
-                rel="noreferrer"
+                onClick={() =>
+                  downloadAuthenticatedFile(
+                    exportReasoningTraceUrl(incidentId, 'json'),
+                    `${incidentId}-reasoning-trace.json`
+                  ).catch((err) => addToast(err.message || 'Export failed.', 'error'))
+                }
               >
                 Export JSON
-              </a>
-              <a
+              </button>
+              <button
+                type="button"
                 className="btn btn-secondary btn-sm"
-                href={exportReasoningTraceUrl(incidentId, 'markdown')}
-                target="_blank"
-                rel="noreferrer"
+                onClick={() =>
+                  downloadAuthenticatedFile(
+                    exportReasoningTraceUrl(incidentId, 'markdown'),
+                    `${incidentId}-reasoning-trace.md`
+                  ).catch((err) => addToast(err.message || 'Export failed.', 'error'))
+                }
               >
                 Export Markdown
-              </a>
+              </button>
             </div>
           )}
         </div>

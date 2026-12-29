@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Shield, AlertCircle, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { Shield, AlertCircle, CheckCircle2, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { registerUser } from '../services/authService';
 
 export default function Register() {
@@ -9,9 +9,12 @@ export default function Register() {
     full_name: '',
     username: '',
     email: '',
+    role: 'Investigator',
     password: '',
     confirm_password: '',
   });
+  const [showPwd, setShowPwd] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -51,7 +54,7 @@ export default function Register() {
 
           <h2 style={{ margin: '0 0 4px', fontSize: 21, fontWeight: 700 }}>Create Account</h2>
           <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--text-secondary)' }}>
-            New accounts start with the <strong>Viewer</strong> role. Administrators can elevate permissions to Investigator or Administrator.
+            Register with your own email, password, and forensic role.
           </p>
 
           {error && (
@@ -81,12 +84,55 @@ export default function Register() {
               <input className="input" type="email" required value={form.email} onChange={update('email')} placeholder="jane@organization.com" />
             </div>
             <div>
+              <label className="section-label" style={{ display: 'block', marginBottom: 4 }}>Role</label>
+              <select className="select" style={{ width: '100%' }} value={form.role} onChange={update('role')}>
+                <option value="Investigator">Investigator</option>
+                <option value="Administrator">Administrator</option>
+                <option value="Viewer">Viewer</option>
+              </select>
+            </div>
+            <div>
               <label className="section-label" style={{ display: 'block', marginBottom: 4 }}>Password</label>
-              <input className="input" type="password" required value={form.password} onChange={update('password')} placeholder="Min 10 chars, upper, lower, digit, symbol" />
+              <div style={{ position: 'relative' }}>
+                <input
+                  className="input"
+                  type={showPwd ? 'text' : 'password'}
+                  style={{ paddingRight: 40 }}
+                  required
+                  value={form.password}
+                  onChange={update('password')}
+                  placeholder="Min 10 chars, upper, lower, digit, symbol"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPwd((v) => !v)}
+                  aria-label={showPwd ? 'Hide password' : 'Show password'}
+                  style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: 'var(--text-secondary)', display: 'flex', padding: 4 }}
+                >
+                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
             <div>
               <label className="section-label" style={{ display: 'block', marginBottom: 4 }}>Confirm Password</label>
-              <input className="input" type="password" required value={form.confirm_password} onChange={update('confirm_password')} />
+              <div style={{ position: 'relative' }}>
+                <input
+                  className="input"
+                  type={showConfirm ? 'text' : 'password'}
+                  style={{ paddingRight: 40 }}
+                  required
+                  value={form.confirm_password}
+                  onChange={update('confirm_password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((v) => !v)}
+                  aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                  style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: 'var(--text-secondary)', display: 'flex', padding: 4 }}
+                >
+                  {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
 
             <button type="submit" className="btn btn-primary" style={{ height: 40, marginTop: 6 }} disabled={submitting}>
